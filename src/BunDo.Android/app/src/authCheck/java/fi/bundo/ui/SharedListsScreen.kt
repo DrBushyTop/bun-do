@@ -4,14 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.KeyboardArrowDown
-import androidx.compose.material.icons.outlined.KeyboardArrowUp
-import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -134,7 +126,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                     Modifier.testTag("list-type-$index"), value = stringResource(descriptions[index]), leading = {
                         Box(Modifier.testTag("list-type-icon-$index")) {
                             TaskCue(if (index == 0 || index == 3) "shop" else "storage",
-                                when (index) { 3 -> Icons.Outlined.Person; 5 -> Icons.Outlined.Add; else -> null })
+                                when (index) { 3 -> lineIcon(R.drawable.ic_user); 5 -> lineIcon(R.drawable.ic_plus); else -> null })
                         }
                     })
             }
@@ -174,7 +166,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             Box {
                 TextButton(onClick = { views = true }, modifier = Modifier.testTag("lists-view")) {
                     Text(stringResource(if (showCompleted) R.string.lists_completed else R.string.queue_active))
-                    Icon(Icons.Outlined.KeyboardArrowDown, null)
+                    Icon(lineIcon(R.drawable.ic_chevron_down), null)
                 }
                 DropdownMenu(views, { views = false }) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.queue_active)) }, modifier = Modifier.testTag("lists-active"), onClick = { showCompleted = false; views = false })
@@ -191,9 +183,9 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 SettingsNavigationRow(root.getString("title"), { onOpen(root.getString("id")) }, Modifier.weight(1f),
                     value = listOfNotNull(progress, stringResource(R.string.lists_standing).takeIf { root.optString("listKind") == "STANDING" },
                         stringResource(R.string.lists_pinned).takeIf { root.optBoolean("listPinned") }).joinToString(" · "),
-                    icon = if (root.optBoolean("listPinned")) Icons.Outlined.Star else null)
+                    icon = if (root.optBoolean("listPinned")) lineIcon(R.drawable.ic_star) else null)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.lists_options, root.getString("title"))) }
+                    IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, root.getString("title"))) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(if (root.optBoolean("listPinned")) R.string.lists_unpin else R.string.lists_pin)) }, enabled = enabled,
                             onClick = { menu = false; onAction(SharedTaskAction("SetListPinned", root.toString())) })
@@ -217,9 +209,9 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SettingsNavigationRow(value.title, { prepare(value.copy(id = UUID.randomUUID().toString()), "start") }, Modifier.weight(1f),
                     value = stringResource(R.string.lists_pinned).takeIf { value.pinned },
-                    icon = if (value.pinned) Icons.Outlined.Star else null, enabled = enabled && currentPreview == null)
+                    icon = if (value.pinned) lineIcon(R.drawable.ic_star) else null, enabled = enabled && currentPreview == null)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.lists_options, value.title)) }
+                    IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, value.title)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(stringResource(R.string.lists_edit_saved)) }, enabled = enabled && !busy && !pending && currentPreview == null,
                             onClick = { menu = false; prepare(value, "save") })
@@ -267,7 +259,7 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 640.dp).fillMaxSize().imePadding().testTag("list-preview")) {
         Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, enabled = enabled) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back)) }
+            IconButton(onClick = onBack, enabled = enabled) { Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back)) }
             Text(stringResource(if (mode == "save") R.string.lists_save else R.string.lists_preview), style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -302,8 +294,8 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
                         OutlinedTextField(item.notes.orEmpty(), { if (InboxLimits.length(it) <= 4000) update(value.copy(items = value.items.toMutableList().also { list -> list[index] = item.copy(notes = it) })) },
                             enabled = enabled, modifier = Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.lists_item_notes)) })
                         Row {
-                            IconButton(onClick = { move(index - 1) }, enabled = enabled && index > 0) { Icon(Icons.Outlined.KeyboardArrowUp, stringResource(R.string.lists_up, item.title)) }
-                            IconButton(onClick = { move(index + 1) }, enabled = enabled && index < value.items.lastIndex) { Icon(Icons.Outlined.KeyboardArrowDown, stringResource(R.string.lists_down, item.title)) }
+                            IconButton(onClick = { move(index - 1) }, enabled = enabled && index > 0) { Icon(lineIcon(R.drawable.ic_chevron_up), stringResource(R.string.lists_up, item.title)) }
+                            IconButton(onClick = { move(index + 1) }, enabled = enabled && index < value.items.lastIndex) { Icon(lineIcon(R.drawable.ic_chevron_down), stringResource(R.string.lists_down, item.title)) }
                         }
                     }
                 }

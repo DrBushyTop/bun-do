@@ -80,7 +80,8 @@
     <string name="repeat_on_weekday">Viikoittain: %1$s</string>
     <string name="repeat_daily">Päivittäin</string>
     <string name="repeat_weekly">Viikoittain</string>
-    <string name="repeat_explanation">Seuraava tehtävä ilmestyy synkronoinnin jälkeen. Aikavyöhyke: %1$s.</string>
+    <string name="repeat_explanation">Seuraava tehtävä ilmestyy synkronoinnin jälkeen.</string>
+    <string name="repeat_zone">Aikavyöhyke: %1$s.</string>
     <string name="repeat_title">Seuraavien tehtävien otsikko</string>
     <string name="repeat_description">Seuraavien tehtävien kuvaus</string>
     <string name="repeat_edit_explanation">Muutokset koskevat seuraavia tehtäviä. Pysäyttäminen säilyttää nykyisen tehtävän. Poistaminen pysäyttää toiston, eikä Kumoa käynnistä sitä uudelleen.</string>

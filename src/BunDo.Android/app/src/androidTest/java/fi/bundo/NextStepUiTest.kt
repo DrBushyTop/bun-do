@@ -108,9 +108,10 @@ class NextStepUiTest {
 
     @Test fun everyScreenEnglishLight() = screens("en", "light", 1f)
     @Test fun everyScreenEnglishDark() = screens("en", "dark", 1f)
+    @Test fun everyScreenFinnish() = screens("fi", "light", 1f)
     @Test fun everyScreenFinnishLargeText() = screens("fi", "light", 1.5f)
     private fun screens(language: String, appearance: String, scale: Float) {
-        val name = "next-$language-$appearance"
+        val name = "next-$language-$appearance" + if (scale > 1f) "-large" else ""
         fixture(language, appearance, scale)
         compose.onNodeWithTag("group-today").assertIsDisplayed()
         screenshot("$name-1-list")
@@ -123,12 +124,22 @@ class NextStepUiTest {
         compose.onNodeWithTag("task-when").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isNotEmpty() }
         screenshot("$name-4-when")
+        compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-save").performScrollTo()
+        screenshot("$name-4b-repeat")
+        compose.onNodeWithTag("repeat-never").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-save").assertDoesNotExist()
         back()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("back").performClick()
         open(1)
         compose.onNodeWithTag("task-decide").performScrollTo().assertIsDisplayed()
         screenshot("$name-5-decide")
+        compose.onNodeWithTag("task-when").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("$name-5b-other-day")
+        back()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("task-menu").performClick()
         screenshot("$name-6-menu")
         back()
@@ -140,6 +151,24 @@ class NextStepUiTest {
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("settings").performClick()
         screenshot("$name-8-settings")
+    }
+
+    /** The choices of a day, of hiding and of repeating each stay on one line at the ordinary text size. */
+    @Test fun choicesStayOnOneLine() {
+        for (language in listOf("en", "fi")) {
+            fixture(language)
+            open(0)
+            compose.onNodeWithTag("task-when").performClick()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
+            for (row in listOf(listOf("due-today", "due-tomorrow", "due-date"), listOf("task-snooze", "snooze-tomorrow", "snooze-week", "snooze-custom"),
+                listOf("repeat-never", "repeat-daily", "repeat-weekly"), (1..7).map { "repeat-day-$it" })) {
+                val tops = row.map { compose.onNodeWithTag(it).getUnclippedBoundsInRoot().top.value }
+                assertEquals("$language $row $tops", 1, tops.map { Math.round(it) }.distinct().size)
+            }
+            back()
+            compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
+        }
     }
 
     private fun open(index: Int) {

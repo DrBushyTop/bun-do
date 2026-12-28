@@ -4,8 +4,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +34,7 @@ internal fun ChecklistProgress(task: JSONObject, tasks: Map<String, JSONObject>)
 /** Steps are ticked right on the task's page. */
 @Composable
 internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, membership: JSONObject?, enabled: Boolean,
-    onOpen: (String) -> Unit, onAdd: () -> Unit, onAction: (SharedTaskAction) -> Unit) {
+    onOpen: (String) -> Unit, onAdd: () -> Unit, onAction: (SharedTaskAction) -> Unit, offerSplit: Boolean = true) {
     var confirmation by remember(task.getString("id")) { mutableStateOf<SharedTaskAction?>(null) }
     val checklist = task.optBoolean("isChecklist")
     val aiSplit = task.optJSONObject("cleanup")?.takeIf { it.optString("mode") == "SPLIT" }?.optString("status")
@@ -54,7 +52,7 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
                 val completed = child.optString("lifecycle", "OPEN") == "COMPLETED"
                 val dropped = child.optString("lifecycle", "OPEN") == "CANCELLED"
                 val claimant = taskClaimant(child, membership)?.takeIf { !completed && !dropped }
-                Row(Modifier.fillMaxWidth().offset(x = (-13).dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().offset(x = (-15).dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     TaskCheckbox(completed, stringResource(R.string.checklist_toggle, child.getString("title")), { checked ->
                         val other = child.nullableString("claimantId")?.takeIf { it != membership?.optString("me") }
                         val action = SharedTaskAction(if (checked) "CompleteTask" else "ReopenTask", child.toString(), other)
@@ -75,7 +73,7 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
         if (aiSplit != null && aiSplit in listOf("PENDING", "RUNNING", "READY", "FAILED")) Text(stringResource(when (aiSplit) {
             "READY" -> R.string.split_review; "FAILED" -> R.string.split_failed; else -> R.string.split_pending
         }), style = MaterialTheme.typography.bodyMedium)
-        if (canAdd) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
+        if (canAdd && (checklist || offerSplit)) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
             Modifier.testTag("checklist-add"), icon = if (checklist) R.drawable.ic_plus else R.drawable.ic_list_checks)
     }
     confirmation?.let { action -> AlertDialog(onDismissRequest = { confirmation = null },
@@ -121,7 +119,7 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
                 Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     IconButton(enabled = !busy, onClick = { onClose(latest()) }) {
-                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+                        Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
                     }
                     Text(stringResource(if (rows == null) R.string.checklist_add else R.string.split_preview_title),
                         style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
@@ -181,7 +179,7 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
             if (failed || writeFailed) Text(stringResource(R.string.checklist_save_failed), color = MaterialTheme.colorScheme.error)
                 }
                 HorizontalDivider()
-                Button(enabled = valid && !busy, modifier = Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("checklist-save"),
+                Button(enabled = valid && !busy, modifier = Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 44.dp).testTag("checklist-save"),
                     onClick = { onSave(latest()) }) { Text(stringResource(R.string.save)) }
             }
             }

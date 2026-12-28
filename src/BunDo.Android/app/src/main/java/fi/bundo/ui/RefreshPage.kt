@@ -1,8 +1,6 @@
 package fi.bundo.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -37,7 +35,7 @@ internal fun RefreshHeading(title: String, refreshLabel: String, enabled: Boolea
             modifier = Modifier.weight(1f).semantics { heading() })
         Box {
             IconButton(onClick = { menu = true }, modifier = Modifier.testTag("page-options")) {
-                Icon(Icons.Outlined.MoreVert, stringResource(R.string.queue_tools))
+                Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.queue_tools))
             }
             DropdownMenu(menu, { menu = false }) {
                 DropdownMenuItem(text = { Text(refreshLabel) }, enabled = enabled,

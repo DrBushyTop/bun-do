@@ -25,15 +25,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Star
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -183,7 +174,7 @@ fun InboxApp(
                     },
                     navigationIcon = {
                         if (!home) IconButton(onClick = back, enabled = !state.working, modifier = Modifier.testTag("back")) {
-                            Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+                            Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
                         }
                     },
                     actions = { if (home) settingsButton() },
@@ -315,7 +306,7 @@ private fun Queue(
             Surface(onClick = onType, enabled = canEdit && state.loaded && !state.working && !state.readFailed, shape = shape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
                 border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.weight(1f).heightIn(min = 50.dp).testTag("capture")) {
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("capture")) {
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     Text(stringResource(if (hasDraft) R.string.resume_draft else R.string.capture_hint), style = MaterialTheme.typography.bodyLarge,
@@ -323,8 +314,8 @@ private fun Queue(
                 }
             }
             if (onVoice != null) Surface(onClick = onVoice, shape = shape, color = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(50.dp).testTag("voice")) {
-                Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.speak_task), Modifier.size(22.dp)) }
+                contentColor = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(48.dp).testTag("voice")) {
+                Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_mic), stringResource(R.string.speak_task), Modifier.size(20.dp)) }
             }
         }
     }
@@ -397,10 +388,7 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
             modifier = Modifier.fillMaxWidth().then(if (focusOn == "why") Modifier.focusRequester(focus) else Modifier).testTag("description"),
         )
         draft.details?.let {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                SectionLabel(stringResource(R.string.task_when))
-                TaskDateFields(it, creating, !state.working, onChange = model::changeDetails)
-            }
+            TaskDateFields(R.string.task_when, it, creating, !state.working, onChange = model::changeDetails)
         }
         OutlinedTextField(value = brief.links, onValueChange = { change(brief.copy(links = it)) }, enabled = !state.working,
             label = { Text(stringResource(R.string.task_links)) }, placeholder = { Text(stringResource(R.string.task_links_hint)) },
@@ -427,7 +415,7 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
                 Text(stringResource(R.string.split_save_first), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }, primary = save)
-    else save(footerModifier.fillMaxWidth().heightIn(min = 48.dp))
+    else save(footerModifier.fillMaxWidth().heightIn(min = 44.dp))
     }
 }
 
@@ -476,7 +464,7 @@ internal fun TaskDetail(
     Column(modifier.fillMaxHeight()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                Icon(Icons.AutoMirrored.Outlined.ArrowBack, stringResource(R.string.back))
+                Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
             }
             Box(Modifier.weight(1f)) {
                 (if (localOnly) stringResource(R.string.local_only) else place)?.let {
@@ -496,7 +484,7 @@ internal fun TaskDetail(
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).testTag("task-detail-content")) {
             Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (state.writeFailed) ErrorNotice(R.string.open_failed, onRetry)
                 Text(task.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
                 controls?.invoke(task.id, TaskDetailSection.STATUS, onOpenTask, {})
@@ -535,7 +523,7 @@ internal fun TaskDetail(
 
 @Composable
 internal fun DetailSection(title: Int, content: @Composable () -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) { SectionLabel(stringResource(title)); content() }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { SectionLabel(stringResource(title)); content() }
 
 @Composable
 private fun ErrorNotice(message: Int, retry: () -> Unit) {
@@ -556,15 +544,15 @@ private fun Settings(modifier: Modifier, localOnly: Boolean, appearance: String,
     val choices = listOf("" to R.string.system_default, "fi" to R.string.finnish, "en" to R.string.english)
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onAccount != null) SettingsNavigationRow(stringResource(R.string.family_account), onAccount,
-            Modifier.testTag("account"), icon = Icons.Outlined.Person)
+            Modifier.testTag("account"), icon = lineIcon(R.drawable.ic_user))
         else if (onWelcome != null) SettingsNavigationRow(stringResource(R.string.welcome_setup), onWelcome,
-            Modifier.testTag("welcome-settings"), icon = Icons.Outlined.Home)
+            Modifier.testTag("welcome-settings"), icon = lineIcon(R.drawable.ic_house))
         if (onVoiceSettings != null) SettingsNavigationRow(stringResource(R.string.voice_settings), onVoiceSettings,
             Modifier.testTag("voice-settings"), drawing = R.drawable.ic_mic)
         if (onReminders != null) SettingsNavigationRow(stringResource(R.string.reminders_title), onReminders,
-            Modifier.testTag("settings-reminders"), icon = Icons.Outlined.Notifications)
+            Modifier.testTag("settings-reminders"), icon = lineIcon(R.drawable.ic_bell))
         if (onRecovery != null) SettingsNavigationRow(stringResource(R.string.account_recovery_details), onRecovery,
-            Modifier.testTag("settings-recovery"), icon = Icons.Outlined.Refresh)
+            Modifier.testTag("settings-recovery"), icon = lineIcon(R.drawable.ic_refresh_cw))
         HorizontalDivider()
         Text(stringResource(R.string.this_app), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
         SettingsNavigationRow(stringResource(R.string.language), { choosingLanguage = true }, Modifier.testTag("settings-language"),

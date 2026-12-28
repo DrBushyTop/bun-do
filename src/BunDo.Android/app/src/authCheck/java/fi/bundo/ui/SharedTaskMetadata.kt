@@ -76,7 +76,6 @@ internal fun SharedTaskAttribution(task: JSONObject, membership: JSONObject?, sh
 }
 
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enabled: Boolean, onAction: (SharedTaskAction) -> Unit) {
     val context = LocalContext.current
     val zone = membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"
@@ -89,20 +88,14 @@ internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enab
         if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")))
     }
     val monday = today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("task-snooze"),
-            onClick = { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) }) {
-            Text(stringResource(R.string.when_hour))
-        }
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-tomorrow"), onClick = { snooze(today.plusDays(1), LocalTime.of(9, 0)) }) {
-            Text(stringResource(R.string.when_morning))
-        }
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-week"), onClick = { snooze(monday, LocalTime.of(9, 0)) }) {
-            Text(stringResource(R.string.when_week))
-        }
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-custom"), onClick = {
+    ChoiceRow {
+        Choice(stringResource(R.string.when_hour), { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) },
+            Modifier.testTag("task-snooze"), enabled = enabled)
+        Choice(stringResource(R.string.detail_tomorrow), { snooze(today.plusDays(1), LocalTime.of(9, 0)) }, Modifier.testTag("snooze-tomorrow"), enabled = enabled)
+        Choice(stringResource(R.string.when_week), { snooze(monday, LocalTime.of(9, 0)) }, Modifier.testTag("snooze-week"), enabled = enabled)
+        Choice(stringResource(R.string.when_choose), {
             chooseDate(context, today.plusDays(1)) { date -> chooseTime(context, LocalTime.of(9, 0)) { time -> snooze(date, time) } }
-        }) { Text(stringResource(R.string.when_choose)) }
+        }, Modifier.testTag("snooze-custom"), enabled = enabled, icon = R.drawable.ic_calendar)
     }
     if (invalidTime) Text(stringResource(R.string.detail_snooze_future), color = MaterialTheme.colorScheme.error)
     if (fi.bundo.data.SharedChecklistActions.snoozed(task, emptyMap())) SharedSnoozeUntil(task, membership)

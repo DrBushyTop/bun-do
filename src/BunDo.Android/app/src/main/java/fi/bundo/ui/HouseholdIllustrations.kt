@@ -10,8 +10,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -126,7 +124,7 @@ internal fun HouseholdSnackbar(host: SnackbarHostState, event: HouseholdFeedback
                 TextButton(onClick = data::performAction) { Text(label) }
             } },
             dismissAction = if (data.visuals.withDismissAction) ({
-                IconButton(onClick = data::dismiss) { Icon(Icons.Outlined.Close, stringResource(R.string.dismiss_confirmation)) }
+                IconButton(onClick = data::dismiss) { Icon(lineIcon(R.drawable.ic_x), stringResource(R.string.dismiss_confirmation)) }
             }) else null,
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

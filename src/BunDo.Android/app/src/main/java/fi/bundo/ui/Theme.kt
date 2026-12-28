@@ -11,12 +11,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import fi.bundo.R
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF245B48), onPrimary = Color.White,
@@ -60,29 +58,30 @@ private val DarkColors = darkColorScheme(
     inversePrimary = Color(0xFF245B48), surfaceTint = Color(0xFFA1D2BA),
 )
 
-private val Geist = FontFamily(Font(R.font.geist_regular, FontWeight.Normal), Font(R.font.geist_medium, FontWeight.Medium),
-    Font(R.font.geist_semibold, FontWeight.SemiBold), Font(R.font.geist_semibold, FontWeight.Bold))
-
+/**
+ * The phone's own sans, Roboto on most, at five sizes: 12, 14, 16, 18 and 22. Nearly everything is 14.
+ * Tell texts apart by weight, then colour, then space, and only then by size.
+ */
 private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal) = TextStyle(
-    fontFamily = Geist,
+    fontFamily = FontFamily.Default,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
 )
 
 private val BunDoTypography = Typography(
-    headlineLarge = type(30, 38, FontWeight.SemiBold),
-    headlineMedium = type(26, 32, FontWeight.SemiBold),
-    headlineSmall = type(23, 29, FontWeight.SemiBold),
-    titleLarge = type(19, 25, FontWeight.SemiBold),
-    titleMedium = type(16, 22, FontWeight.SemiBold),
-    titleSmall = type(14, 20, FontWeight.SemiBold),
-    bodyLarge = type(16, 23),
+    headlineLarge = type(22, 28, FontWeight.Medium),
+    headlineMedium = type(22, 28, FontWeight.Medium),
+    headlineSmall = type(18, 24, FontWeight.Medium),
+    titleLarge = type(18, 24, FontWeight.Medium),
+    titleMedium = type(16, 22, FontWeight.Medium),
+    titleSmall = type(14, 20, FontWeight.Medium),
+    bodyLarge = type(14, 20),
     bodyMedium = type(14, 20),
-    bodySmall = type(13, 18),
+    bodySmall = type(12, 16),
     labelLarge = type(14, 20, FontWeight.Medium),
     labelMedium = type(12, 16, FontWeight.Medium),
-    labelSmall = type(11, 15, FontWeight.Medium),
+    labelSmall = type(12, 16, FontWeight.Medium),
 )
 
 /** Fields and buttons are nearly square, cards a little softer. Nothing is a pill. */

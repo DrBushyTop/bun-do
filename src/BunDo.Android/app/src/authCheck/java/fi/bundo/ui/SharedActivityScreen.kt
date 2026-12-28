@@ -3,9 +3,6 @@ package fi.bundo.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.List
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -117,15 +114,16 @@ private fun ActivityEventRow(action: String, actor: String, taskTitle: String?, 
     }
 }
 
+@Composable
 private fun activityIcon(action: String) = when (action) {
-    "CompleteTask" -> Icons.Outlined.CheckCircle
-    "CreateTask", "GenerateRepeat" -> Icons.Outlined.Add
-    "CancelTask", "CancelCleanup", "StopRepeat" -> Icons.Outlined.Close
-    "DeleteTask" -> Icons.Outlined.Delete
-    "ReopenTask", "RestoreTask", "ClearSnooze", "ConfigureRepeat" -> Icons.Outlined.Refresh
-    "ClaimTask", "UnclaimTask" -> Icons.Outlined.Person
-    "SplitTask", "AddChildren" -> Icons.AutoMirrored.Outlined.List
-    "SetSnooze" -> Icons.Outlined.DateRange
-    "MoveTask" -> Icons.Outlined.KeyboardArrowUp
-    else -> Icons.Outlined.Edit
+    "CompleteTask" -> lineIcon(R.drawable.ic_circle_check)
+    "CreateTask", "GenerateRepeat" -> lineIcon(R.drawable.ic_plus)
+    "CancelTask", "CancelCleanup", "StopRepeat" -> lineIcon(R.drawable.ic_x)
+    "DeleteTask" -> lineIcon(R.drawable.ic_trash_2)
+    "ReopenTask", "RestoreTask", "ClearSnooze", "ConfigureRepeat" -> lineIcon(R.drawable.ic_refresh_cw)
+    "ClaimTask", "UnclaimTask" -> lineIcon(R.drawable.ic_user)
+    "SplitTask", "AddChildren" -> lineIcon(R.drawable.ic_list)
+    "SetSnooze" -> lineIcon(R.drawable.ic_calendar)
+    "MoveTask" -> lineIcon(R.drawable.ic_chevron_up)
+    else -> lineIcon(R.drawable.ic_pencil)
 }

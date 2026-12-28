@@ -1,8 +1,5 @@
 package fi.bundo.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowDropDown
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -255,7 +252,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                     Modifier.padding(end = 6.dp).size(16.dp))
                 Text(if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.ArrowDropDown, null)
+                androidx.compose.material3.Icon(lineIcon(R.drawable.ic_chevron_down), null)
             }
             DropdownMenu(audienceMenu, { audienceMenu = false }) {
                 if (!editing) DropdownMenuItem(text = { Text(stringResource(R.string.shared_local)) }, onClick = {
@@ -409,7 +406,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         } },
         taskControls = { id, section, onOpen, closeMenu -> byId[id]?.let { task ->
             val ready = !busy && current?.blocked == null && recovery == null
-            if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id }, ::act)
+            if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id }, ::act,
+                offerSplit = (moves[id] ?: 0) < fi.bundo.reminders.DECISION_MOVES)
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
             SharedTaskControls(task, taskStates, membership, ready, failed, { action -> closeMenu(); act(action) }, section,
                 moves = moves[id] ?: 0, onWhen = { whenId = id }, onSplit = { checklistId = id }, onOpen = onOpen)
@@ -452,7 +450,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                     "deleted" to R.string.task_deleted_view, "snoozed" to R.string.task_snoozed_view,
                     "due" to R.string.reminders_due).forEach { (view, label) ->
                     DropdownMenuItem(text = { Text(stringResource(label)) }, modifier = Modifier.testTag("task-$view-view"),
-                        trailingIcon = { if (view == chosenView) androidx.compose.material3.Icon(Icons.Outlined.Check, null) }, onClick = {
+                        trailingIcon = { if (view == chosenView) androidx.compose.material3.Icon(lineIcon(R.drawable.ic_check), null) }, onClick = {
                             history = view == "history"; deleted = view == "deleted"; snoozed = view == "snoozed"; dueOnly = view == "due"; dismiss()
                         })
                 }

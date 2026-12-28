@@ -28,52 +28,52 @@ colors:
   dark-onError: "#690005"
 typography:
   headlineLarge:
-    fontFamily: Geist
-    fontSize: "30sp"
-    fontWeight: 600
-    lineHeight: "38sp"
+    fontFamily: sans-serif
+    fontSize: "22sp"
+    fontWeight: 500
+    lineHeight: "28sp"
   headlineMedium:
-    fontFamily: Geist
-    fontSize: "26sp"
-    fontWeight: 600
-    lineHeight: "32sp"
+    fontFamily: sans-serif
+    fontSize: "22sp"
+    fontWeight: 500
+    lineHeight: "28sp"
   headlineSmall:
-    fontFamily: Geist
-    fontSize: "23sp"
-    fontWeight: 600
-    lineHeight: "29sp"
+    fontFamily: sans-serif
+    fontSize: "18sp"
+    fontWeight: 500
+    lineHeight: "24sp"
   titleLarge:
-    fontFamily: Geist
-    fontSize: "19sp"
-    fontWeight: 600
-    lineHeight: "25sp"
+    fontFamily: sans-serif
+    fontSize: "18sp"
+    fontWeight: 500
+    lineHeight: "24sp"
   titleMedium:
-    fontFamily: Geist
+    fontFamily: sans-serif
     fontSize: "16sp"
-    fontWeight: 600
+    fontWeight: 500
     lineHeight: "22sp"
   bodyLarge:
-    fontFamily: Geist
-    fontSize: "16sp"
+    fontFamily: sans-serif
+    fontSize: "14sp"
     fontWeight: 400
-    lineHeight: "23sp"
+    lineHeight: "20sp"
   bodyMedium:
-    fontFamily: Geist
+    fontFamily: sans-serif
     fontSize: "14sp"
     fontWeight: 400
     lineHeight: "20sp"
   bodySmall:
-    fontFamily: Geist
-    fontSize: "13sp"
+    fontFamily: sans-serif
+    fontSize: "12sp"
     fontWeight: 400
-    lineHeight: "18sp"
+    lineHeight: "16sp"
   labelLarge:
-    fontFamily: Geist
+    fontFamily: sans-serif
     fontSize: "14sp"
     fontWeight: 500
     lineHeight: "20sp"
   labelMedium:
-    fontFamily: Geist
+    fontFamily: sans-serif
     fontSize: "12sp"
     fontWeight: 500
     lineHeight: "16sp"
@@ -137,9 +137,13 @@ Light and dark are both supported, and follow the phone unless the user chooses.
 
 The warning pair is for late tasks and tasks that were moved again and again. Red is for losing something and for recording.
 
-Type is Geist in regular, medium and semibold, bundled under the OFL. Icons are Lucide outlines, 18 to 24 dp. Spacing steps are 4, 8, 12, 16, 24 and 32 dp; gutters are 16 dp on compact widths, 24 dp otherwise. Controls have 9 to 10 dp corners, cards 12 to 16 dp, sheets 20 dp. Nothing is a pill except the navigation indicator. Use hairline borders rather than shadows.
+Type is the phone's own sans, Roboto on most phones, in regular and medium. There are five sizes: 12, 14, 16, 18 and 22 sp. Nearly everything is 14: rows, buttons, fields and running text. 12 is for section labels, dates and hints, 16 for a card's or a new task's title, 18 for the title of a page, sheet or dialog, and 22 for the welcome. Before making a text larger, tell it apart by weight, then by colour, then by space. Never scale a role in code.
 
-`ui/Kit.kt` holds the shared parts: buttons, badge, section heading, next-step line and link chip. Use these before Material's own.
+Icons are Lucide outlines, 16 to 20 dp, and no other family. Buttons are 40 dp high, a page's main actions 44 and choices 36, each with a 48 dp touch target; the seven weekdays may be narrower. Spacing steps are 4, 8, 12, 16, 24 and 32 dp. The gap inside a group is about half the gap between groups. Gutters are 16 dp on compact widths, 24 dp otherwise. Controls have 9 to 10 dp corners, cards 12 to 16 dp, sheets 20 dp. Nothing is a pill except the navigation indicator. Use hairline borders rather than shadows.
+
+A view has one filled button and offers no action twice. Alternatives that belong together share one line and its whole width (`ChoiceRow`). When large text does not fit, they continue in even lines, never with one left alone.
+
+`ui/Kit.kt` holds the shared parts: buttons, choices, badge, section heading, next-step line and link chip. Use these before Material's own.
 
 ## Tasks
 

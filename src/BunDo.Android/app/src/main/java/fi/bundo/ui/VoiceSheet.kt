@@ -8,8 +8,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -112,10 +110,10 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     Text(stringResource(if (state.localOnly || !state.onlineConfigured) R.string.voice_recording_local else R.string.voice_recording_online),
                         style = MaterialTheme.typography.bodySmall)
                     Text(stringResource(R.string.voice_recording_hint), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = controller::stop, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("stop-recording")) {
+                    Button(onClick = controller::stop, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("stop-recording")) {
                         Text(stringResource(R.string.voice_stop))
                     }
-                    TextButton(onClick = { controller.cancel(); if (!state.recordingRevision) onDismiss() }, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(onClick = { controller.cancel(); if (!state.recordingRevision) onDismiss() }, modifier = Modifier.heightIn(min = 44.dp)) {
                         Text(stringResource(R.string.voice_cancel))
                     }
                 }
@@ -123,7 +121,7 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     Text(stringResource(when (state.phase) { "REVISING" -> R.string.voice_revising; "ANALYZING" -> R.string.voice_analyzing; else -> R.string.voice_transcribing }),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
                     LinearProgressIndicator(Modifier.fillMaxWidth())
-                    TextButton(onClick = controller::cancel, modifier = Modifier.heightIn(min = 48.dp)) {
+                    TextButton(onClick = controller::cancel, modifier = Modifier.heightIn(min = 44.dp)) {
                         Text(stringResource(if (state.phase == "ANALYZING") R.string.voice_use_transcript else R.string.voice_cancel))
                     }
                 }
@@ -139,10 +137,10 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                         if (onUseDraft != null && state.reviewTarget != target) Text(stringResource(R.string.voice_saved_elsewhere))
                         else Text(stringResource(R.string.voice_review))
                     } else {
-                        Button(onClick = record, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("record")) {
+                        Button(onClick = record, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("record")) {
                             Text(stringResource(R.string.voice_record))
                         }
-                        if (onSettings != null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 48.dp).testTag("voice-settings-link")) {
+                        if (onSettings != null) TextButton(onClick = onSettings, modifier = Modifier.heightIn(min = 44.dp).testTag("voice-settings-link")) {
                             Text(stringResource(R.string.voice_settings))
                         }
                     }
@@ -150,7 +148,7 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                 else -> LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             if (state.reviewId == null) TextButton(onClick = { controller.cancel(); onType() },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("voice-type")) { Text(stringResource(R.string.type_task)) }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("voice-type")) { Text(stringResource(R.string.type_task)) }
         }
         }
         }
@@ -183,7 +181,7 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
         val short = maxHeight < 480.dp
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.back)) }
+                IconButton(onClick = onClose) { Icon(lineIcon(R.drawable.ic_x), stringResource(R.string.back)) }
                 Text(stringResource(if (proposal == null) R.string.voice_review else R.string.voice_revision_preview),
                     Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
                 Box {
@@ -205,19 +203,14 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                         OutlinedTextField(brief.why, { change(brief.copy(why = it)) }, label = { Text(stringResource(R.string.task_why)) },
                             placeholder = { Text(stringResource(R.string.task_why_question)) }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("voice-review-description"))
                         if (dated) Column(Modifier.testTag("voice-review-when"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SectionLabel(stringResource(R.string.task_when))
                             val due = draft.due(spoken)
                             val date = due.substringBefore('T').ifEmpty { null }?.let(java.time.LocalDate::parse)
                             val time = due.substringAfter('T', "")
+                            DayHeading(R.string.task_when, date, today, true, { controller.editReview(id, draft.copy(dueDate = "")) }, "voice-review-no-date")
                             DayChips(date, today, true) { day ->
                                 controller.editReview(id, draft.copy(dueDate = listOf(day.toString(), time).filter(String::isNotEmpty).joinToString("T")))
                             }
-                            if (date != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (time.isNotEmpty()) Badge(zoned(time, state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
-                                TextButton(onClick = { controller.editReview(id, draft.copy(dueDate = "")) }, modifier = Modifier.testTag("voice-review-no-date")) {
-                                    Text(stringResource(R.string.detail_remove_due))
-                                }
-                            }
+                            if (date != null && time.isNotEmpty()) Badge(zoned(time, state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
                         }
                         if (allowItems) OutlinedTextField(draft.items.joinToString("\n"), { controller.editReview(id, draft.copy(items = it.lines())) },
                             label = { Text(stringResource(R.string.voice_review_items)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-items"))
@@ -241,16 +234,16 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
             maxItemsInEachRow = if (short) 2 else 1, horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (proposal != null) {
-                Button(onClick = controller::acceptRevision, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("voice-revision-accept")) { Text(stringResource(R.string.voice_revision_accept)) }
-                OutlinedButton(onClick = controller::rejectRevision, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("voice-revision-reject")) { Text(stringResource(R.string.voice_revision_keep)) }
+                Button(onClick = controller::acceptRevision, modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("voice-revision-accept")) { Text(stringResource(R.string.voice_revision_accept)) }
+                OutlinedButton(onClick = controller::rejectRevision, modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("voice-revision-reject")) { Text(stringResource(R.string.voice_revision_keep)) }
             } else {
                 if (allowItems && state.revisionConfigured) OutlinedButton(onClick = { instruction = draft.revisionInstruction; panel = "revise" },
-                    enabled = accepted.valid, modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("voice-review-revise")) {
+                    enabled = accepted.valid, modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("voice-review-revise")) {
                     Icon(androidx.compose.ui.res.painterResource(R.drawable.microphone), null); Spacer(Modifier.width(8.dp)); Text(stringResource(R.string.voice_revision_action))
                 }
                 if (!accepted.valid) Text(stringResource(R.string.voice_review_invalid), color = MaterialTheme.colorScheme.error)
                 Button(onClick = { if (useDraft) controller.useReview(id, accepted) else controller.saveReview(id, accepted) }, enabled = accepted.valid,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("voice-review-save")) { Text(useDraftLabel ?: stringResource(R.string.voice_add_task)) }
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("voice-review-save")) { Text(useDraftLabel ?: stringResource(R.string.voice_add_task)) }
             }
         }
         }

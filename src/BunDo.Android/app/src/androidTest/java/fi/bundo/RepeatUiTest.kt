@@ -73,6 +73,7 @@ class RepeatUiTest {
         assertEquals("WEEKLY", value.getString("frequency")); assertEquals(5, value.getInt("weekday"))
         assertEquals("Friday milk", value.getString("title"))
         screenshot("repeat-en")
+        compose.onNodeWithTag("repeat-never").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-stop").performScrollTo().performClick()
         compose.waitUntil(5_000) { stopped }
         assertTrue(stopped)

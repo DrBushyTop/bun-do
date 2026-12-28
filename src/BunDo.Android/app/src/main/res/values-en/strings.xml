@@ -79,7 +79,8 @@
     <string name="repeat_on_weekday">Every %1$s</string>
     <string name="repeat_daily">Daily</string>
     <string name="repeat_weekly">Weekly</string>
-    <string name="repeat_explanation">The next task appears after sync. Time zone: %1$s.</string>
+    <string name="repeat_explanation">The next task appears after sync.</string>
+    <string name="repeat_zone">Time zone: %1$s.</string>
     <string name="repeat_title">Title for future tasks</string>
     <string name="repeat_description">Description for future tasks</string>
     <string name="repeat_edit_explanation">Changes apply to future tasks. Stopping keeps this task. Deleting stops the repeat, and Undo does not restart it.</string>

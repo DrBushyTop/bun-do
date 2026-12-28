@@ -10,11 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -229,13 +224,13 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                         }
                     }, Modifier.testTag("account-private-tasks"), enabled = !working && !model.busy)
                     if (signedIn) SettingsNavigationRow(stringResource(R.string.family_members_invites), onHouseholds,
-                        Modifier.testTag("account-households"), icon = Icons.Outlined.Home, enabled = !model.busy)
+                        Modifier.testTag("account-households"), icon = lineIcon(R.drawable.ic_house), enabled = !model.busy)
                     if (onSetup != null) SettingsNavigationRow(stringResource(R.string.welcome_setup), onSetup,
-                        Modifier.testTag("welcome-settings"), icon = Icons.Outlined.Add, enabled = !model.busy)
+                        Modifier.testTag("welcome-settings"), icon = lineIcon(R.drawable.ic_plus), enabled = !model.busy)
                     SettingsNavigationRow(stringResource(R.string.account_recovery_details), { page = "recovery" },
-                        Modifier.testTag("account-recovery-details"), icon = Icons.Outlined.Refresh)
+                        Modifier.testTag("account-recovery-details"), icon = lineIcon(R.drawable.ic_refresh_cw))
                     if (signedIn) SettingsNavigationRow(stringResource(R.string.account_reminder_settings), { page = "reminders" },
-                        Modifier.testTag("account-reminders"), icon = Icons.Outlined.Notifications)
+                        Modifier.testTag("account-reminders"), icon = lineIcon(R.drawable.ic_bell))
                     @Composable fun signInChoices() {
                         model.choices.ifEmpty { listOf("") }.forEach { choice ->
                             OutlinedButton(enabled = !model.busy && !working && ready,

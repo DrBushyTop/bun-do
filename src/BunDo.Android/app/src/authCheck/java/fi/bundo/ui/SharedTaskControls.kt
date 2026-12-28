@@ -121,7 +121,7 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
             SharedCleanupControls(task, canAct, onAction)
         }
         TaskDetailSection.FOOTER -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val button = Modifier.weight(1f).heightIn(min = 48.dp)
+            val button = Modifier.weight(1f).heightIn(min = 44.dp)
             if (deleted) {
                 val purging = task.getJSONObject("deletion").optBoolean("purging")
                 if (purging) Text(stringResource(R.string.task_purging))
@@ -179,13 +179,12 @@ internal fun MenuAction(label: Int, icon: Int, tag: String, enabled: Boolean, on
 
 /** Another delay is the easy answer, so after several of them the task asks what is really going on. */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 private fun MovedOften(enabled: Boolean, checklist: Boolean, onWhen: () -> Unit, onSplit: (() -> Unit)?, onDrop: () -> Unit) {
     BunCard(Modifier.fillMaxWidth().testTag("task-decide")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.decide_title), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.decide_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ChoiceRow {
                 OutlinedButton(onClick = onWhen, enabled = enabled) { Text(stringResource(R.string.reminders_pick_day)) }
                 if (onSplit != null && !checklist) OutlinedButton(onClick = onSplit, enabled = enabled) { Text(stringResource(R.string.task_split)) }
                 TextButton(onClick = onDrop, enabled = enabled, modifier = Modifier.testTag("decide-drop")) { Text(stringResource(R.string.task_cancel)) }

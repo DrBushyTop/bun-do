@@ -6,8 +6,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -99,7 +97,7 @@ private fun JourneyStops(journey: JourneyProgress) {
                     when {
                         current -> Icon(painterResource(R.drawable.bun_do), null,
                             Modifier.size(32.dp), tint = MaterialTheme.colorScheme.onPrimary)
-                        visited -> Icon(Icons.Outlined.Check, null, tint = MaterialTheme.colorScheme.primary)
+                        visited -> Icon(lineIcon(R.drawable.ic_check), null, tint = MaterialTheme.colorScheme.primary)
                         else -> Box(Modifier.size(8.dp).background(MaterialTheme.colorScheme.outline, CircleShape))
                     }
                 }

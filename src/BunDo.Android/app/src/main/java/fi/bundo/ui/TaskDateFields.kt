@@ -5,12 +5,16 @@ import android.app.TimePickerDialog
 import android.content.Context
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.SharedTaskDetails
@@ -40,28 +44,39 @@ internal fun withDue(details: String, date: LocalDate?, time: LocalTime?): Strin
         .put("zoneId", zone)).toString()
 }
 
+/** Today, tomorrow, next Monday or any day, on one line. */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
 internal fun DayChips(date: LocalDate?, today: LocalDate, enabled: Boolean, onDay: (LocalDate) -> Unit) {
     val context = LocalContext.current
-    val monday = today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-    val quick = listOf("due-today" to today, "due-tomorrow" to today.plusDays(1), "due-next-week" to monday).distinctBy { it.second }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    val quick = quickDays(today)
+    ChoiceRow(Modifier.selectableGroup()) {
         quick.forEach { (tag, day) ->
-            FilterChip(selected = date == day, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp).testTag(tag), onClick = { onDay(day) },
-                label = { Text(if (tag == "due-next-week") stringResource(R.string.when_week) else dateText(day, today)) })
+            Choice(if (tag == "due-next-week") stringResource(R.string.when_week) else dateText(day, today), { onDay(day) },
+                Modifier.testTag(tag), selected = date == day, enabled = enabled)
         }
-        val other = date != null && quick.none { it.second == date }
-        FilterChip(selected = other, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp).testTag("due-date"),
-            onClick = { chooseDate(context, date ?: today, onDay) },
-            label = { Text(if (other) dateText(date!!, today) else stringResource(R.string.when_choose)) })
+        Choice(stringResource(R.string.when_choose), { chooseDate(context, date ?: today, onDay) }, Modifier.testTag("due-date"),
+            selected = date != null && quick.none { it.second == date }, enabled = enabled, icon = R.drawable.ic_calendar)
+    }
+}
+
+private fun quickDays(today: LocalDate) = listOf("due-today" to today, "due-tomorrow" to today.plusDays(1),
+    "due-next-week" to today.with(TemporalAdjusters.next(DayOfWeek.MONDAY))).distinctBy { it.second }
+
+/** The heading over [DayChips]. A day the chips cannot name is written here, and the date can be taken away. */
+@Composable
+internal fun DayHeading(title: Int, date: LocalDate?, today: LocalDate, enabled: Boolean, onClear: () -> Unit, clearTag: String = "due-clear") {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(stringResource(title))
+        Text(if (date != null && quickDays(today).none { it.second == date }) dateText(date, today) else "", Modifier.weight(1f).testTag("due-other"),
+            style = MaterialTheme.typography.labelLarge)
+        val label = stringResource(R.string.detail_remove_due)
+        if (date != null) TextButton(onClear, Modifier.offset(x = 10.dp).testTag(clearTag).semantics { contentDescription = label }, enabled) { Text(stringResource(R.string.when_clear)) }
     }
 }
 
 /** Dates are one tap. [onDate] tells the caller a day was chosen, so a sheet can close behind it. */
 @Composable
-@OptIn(ExperimentalLayoutApi::class)
-internal fun TaskDateFields(details: String, creating: Boolean, enabled: Boolean, placement: Boolean = true, onDate: () -> Unit = {}, onChange: (String) -> Unit) {
+internal fun TaskDateFields(title: Int, details: String, creating: Boolean, enabled: Boolean, placement: Boolean = true, onDate: () -> Unit = {}, onChange: (String) -> Unit) {
     val value = JSONObject(details)
     // A stored draft may hold a date the server would refuse. It counts as unset, so another can be chosen.
     val due = value.optJSONObject("due")?.takeIf { runCatching { SharedTaskDetails.normalize(it) }.isSuccess }
@@ -70,16 +85,16 @@ internal fun TaskDateFields(details: String, creating: Boolean, enabled: Boolean
     val context = LocalContext.current
     val date = due?.getString("localDate")?.let(LocalDate::parse)
     val time = due?.optString("localTime")?.takeIf { it != "null" && it.isNotBlank() }?.let(LocalTime::parse)
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        DayHeading(title, date, today, enabled, { onChange(withDue(details, null, null)) })
         DayChips(date, today, enabled) { onDate(); onChange(withDue(details, it, time)) }
-        if (date != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = time != null, enabled = enabled, modifier = Modifier.heightIn(min = 40.dp).testTag("due-time"), onClick = {
+        if (date != null) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.when_time), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            if (time != null) IconAction(R.drawable.ic_x, stringResource(R.string.detail_date_only), { onChange(withDue(details, date, null)) },
+                Modifier.testTag("due-time-clear"), enabled)
+            Choice(if (time != null) due.getString("localTime") else stringResource(R.string.detail_add_time), {
                 chooseTime(context, time ?: LocalTime.of(9, 0)) { onChange(withDue(details, date, it)) }
-            }, label = { Text(if (time != null) due.getString("localTime") else stringResource(R.string.detail_add_time)) })
-            if (time != null) TextButton(enabled = enabled, onClick = { onChange(withDue(details, date, null)) }) { Text(stringResource(R.string.detail_date_only)) }
-            TextButton(enabled = enabled, modifier = Modifier.testTag("due-clear"), onClick = { onChange(withDue(details, null, null)) }) {
-                Text(stringResource(R.string.detail_remove_due))
-            }
+            }, Modifier.testTag("due-time"), enabled = enabled, inset = 14.dp)
         }
         if (due != null) {
             if (zone != ZoneId.systemDefault().id) Text(zone, style = MaterialTheme.typography.bodySmall)

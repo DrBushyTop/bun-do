@@ -9,8 +9,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -136,7 +134,7 @@ internal fun SharedQueue(
         // Outside the scrolling list so controls remain reachable during a long reorder.
         Column(Modifier.testTag("household-header")) {
             Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(painterResource(R.drawable.bun_do), null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                Icon(painterResource(R.drawable.bun_do), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
                 Column(Modifier.weight(1f)) {
                     if (LocalDensity.current.fontScale < 1.6f) Text(dayTitle(today), Modifier.padding(start = 10.dp, top = 4.dp).testTag("queue-day"),
                         style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -153,7 +151,7 @@ internal fun SharedQueue(
                             Text(stringResource(R.string.queue_assignment), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                             listOf("all" to R.string.filter_all, "unclaimed" to R.string.filter_unclaimed, "mine" to R.string.filter_mine).forEach { (value, label) ->
                                 DropdownMenuItem(text = { Text(stringResource(label)) }, modifier = Modifier.testTag("filter-$value"),
-                                    trailingIcon = { if (filter == value) Icon(Icons.Outlined.Check, null) },
+                                    trailingIcon = { if (filter == value) Icon(lineIcon(R.drawable.ic_check), null) },
                                     onClick = { filter = value; menu = false })
                             }
                         }
@@ -200,7 +198,7 @@ internal fun SharedQueue(
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("group-${group.name.lowercase()}"),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SectionLabel(stringResource(group.title))
-                    Text("${tasks.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                    Text("${tasks.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             itemsIndexed(tasks, key = { _, it -> it.id }) { index, task ->
@@ -332,7 +330,7 @@ private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONO
         tapLabel = stringResource(if (grouped && !open) R.string.task_open_here else R.string.task_row_action),
         leading = {
             if (checklist) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_list_checks), null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(painterResource(R.drawable.ic_list_checks), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             } else TaskCheckbox(task.optString("lifecycle") == "COMPLETED", stringResource(R.string.task_complete), onComplete?.let { complete -> { _ -> complete() } },
                 Modifier.testTag("queue-complete-${row.id}"))
         },

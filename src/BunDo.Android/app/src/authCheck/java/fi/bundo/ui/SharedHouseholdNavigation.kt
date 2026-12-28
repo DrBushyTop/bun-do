@@ -30,13 +30,13 @@ internal fun SharedHouseholdNavigation(selected: String, rail: Boolean = false, 
     val surface = MaterialTheme.colorScheme.surface
     if (rail) NavigationRail(Modifier.fillMaxHeight(), containerColor = surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
         for ((id, label, icon) in destinations) NavigationRailItem(selected = selected == id, onClick = { onSelect(id) },
-            modifier = Modifier.testTag("household-$id"), icon = { Icon(painterResource(icon), null, Modifier.size(22.dp)) }, label = { Label(label) })
+            modifier = Modifier.testTag("household-$id"), icon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) }, label = { Label(label) })
     } else Column {
         HorizontalDivider()
         NavigationBar(containerColor = surface) {
             for ((id, label, icon) in destinations) NavigationBarItem(selected = selected == id, onClick = { onSelect(id) },
                 modifier = Modifier.testTag("household-$id"),
-                icon = { Icon(painterResource(icon), contentDescription = null, Modifier.size(22.dp)) }, label = { Label(label) })
+                icon = { Icon(painterResource(icon), contentDescription = null, Modifier.size(20.dp)) }, label = { Label(label) })
         }
     }
 }

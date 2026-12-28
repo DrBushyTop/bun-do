@@ -25,12 +25,10 @@ internal fun SharedWhenSheet(task: JSONObject, details: String, membership: JSON
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surface) {
         Column(Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("when-sheet"),
-            verticalArrangement = Arrangement.spacedBy(18.dp)) {
+            verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(task.getString("title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-            DetailSection(R.string.when_due) {
-                var chosen by remember { mutableStateOf(false) }
-                TaskDateFields(details, creating = false, enabled = enabled, placement = false, onDate = { chosen = true }) { onDetails(it, chosen) }
-            }
+            var chosen by remember { mutableStateOf(false) }
+            TaskDateFields(R.string.when_due, details, creating = false, enabled = enabled, placement = false, onDate = { chosen = true }) { onDetails(it, chosen) }
             DetailSection(R.string.when_hide) {
                 val hidden = task.nullableString("snoozedUntil")?.let { Instant.parse(it) > Instant.now() } == true
                 Text(stringResource(R.string.when_hide_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

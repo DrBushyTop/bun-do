@@ -121,7 +121,7 @@ internal fun WelcomeScreen(
                         Text(stringResource(R.string.welcome_local_body), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = actions.family, enabled = !busy,
-                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("welcome-family")) {
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-family")) {
                             Text(stringResource(R.string.welcome_family))
                         }
                     }
@@ -129,7 +129,7 @@ internal fun WelcomeScreen(
                         Text(stringResource(R.string.welcome_family_body))
                         homes.filter { !it.deleted }.forEach { item ->
                             OutlinedButton(onClick = { actions.open(item) }, enabled = !busy,
-                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("welcome-home-${item.id}")) {
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-home-${item.id}")) {
                                 Text(item.name.ifBlank { stringResource(R.string.welcome_wait_title) })
                             }
                         }
@@ -171,7 +171,7 @@ internal fun WelcomeScreen(
                             WelcomeButton(stringResource(R.string.welcome_start), "welcome-enter", !busy, actions.enter)
                             if (home.owner) {
                                 OutlinedButton(onClick = if (hasShareLink) actions.share else actions.invite, enabled = !busy,
-                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("welcome-invite")) {
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-invite")) {
                                     Text(stringResource(if (hasShareLink) R.string.household_share else R.string.welcome_invite))
                                 }
                                 home.invitations.filter { it.phase == "Pending" }.forEach { invitation ->
@@ -202,7 +202,7 @@ internal fun WelcomeScreen(
                     }
                 }
                 if (progress.step != WelcomeStep.START) TextButton(onClick = actions.dismiss, enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("welcome-later")) {
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-later")) {
                     Text(stringResource(if (signedIn) R.string.welcome_later else R.string.welcome_local))
                 }
             }
@@ -212,5 +212,5 @@ internal fun WelcomeScreen(
 
 @Composable
 private fun WelcomeButton(label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag(tag)) { Text(label) }
+    Button(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tag)) { Text(label) }
 }
