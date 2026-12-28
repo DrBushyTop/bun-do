@@ -70,7 +70,9 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     val recovery by repository.recovery.collectAsStateWithLifecycle(null)
     val moves by repository.moves.collectAsStateWithLifecycle(emptyMap())
     val canonical by repository.canonical.collectAsStateWithLifecycle(emptyMap())
-    val taskStates by repository.taskStates.collectAsStateWithLifecycle(emptyList())
+    // Null until this list is read for the first time, so that it is not called empty while it opens.
+    val readStates by key(repository) { repository.taskStates.collectAsStateWithLifecycle(null) }
+    val taskStates = readStates.orEmpty()
     val byId = taskStates.associateBy { it.getString("id") }
     val membership = current?.membership?.let(::JSONObject)
     var feedback by remember { mutableStateOf<HouseholdFeedback?>(null) }
@@ -207,6 +209,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     /** For a tap whose result is already on the screen, so it must wait for the one before it instead of being lost. */
     fun runNext(action: () -> Unit) { scope.launch { snapshotFlow { busy }.first { !it }; action() } }
     var finished by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    /** A task being finished on its own page, as it was. The page keeps showing this until it closes. */
+    var leaving by remember { mutableStateOf<JSONObject?>(null) }
     var stepTapped by remember { mutableStateOf("") }
     // The list shows only what is mine, where a new task, which nobody has taken, does not appear.
     var onlyMine by remember { mutableStateOf(false) }
@@ -295,7 +299,10 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         val freed = action.kind == "SetSnooze" && JSONObject(action.displayed).let { listOf(it) + SharedChecklistActions.childIds(it).mapNotNull(byId::get) }
             .any { taskClaimant(it, membership) != null }
         run("task:$taskId") {
-            val sequence = repository.act(action.kind, action.displayed, action.confirmedClaimant, action.after, action.before, action.until, expectedOrder = action.expectedOrder)
+            if (action.kind in listOf("CompleteTask", "CancelTask") && openPage == taskId) leaving = JSONObject(action.displayed)
+            val sequence = try {
+                repository.act(action.kind, action.displayed, action.confirmedClaimant, action.after, action.before, action.until, expectedOrder = action.expectedOrder)
+            } catch (error: Exception) { leaving = null; throw error }
             SharedSyncWorker.request(context, data)
             val message = when (action.kind) {
                 // A deleted task stays on its page, which says so and offers to restore it.
@@ -309,11 +316,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 }
                 else -> null
             }
-            // The page shows that the task is finished, and then there is nothing left to do on it.
-            if (action.kind in listOf("CompleteTask", "CancelTask") && openPage == taskId) {
-                delay(250)
-                finished = taskId to JSONObject(action.displayed).nullableString("parentId")
-            }
+            // There is nothing left to do on its page.
+            leaving?.let { finished = taskId to it.nullableString("parentId") }
             if (message != null) scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 feedback = if (action.kind == "CompleteTask") HouseholdFeedback(++completionTurn, "complete") else null
@@ -376,7 +380,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     CompositionLocalProvider(LocalAdventureArtwork provides artworkLoader) {
     InboxApp(state, model, appearance, onAppearance, voice = data.voice, voiceTarget = VoiceTarget(selected.scope), onAccount = onAccount, onWelcome = onWelcome, onReminders = onReminders, onRecovery = onRecovery, queueTitle = if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name, queuePrivate = selected.personal, captureAudience = { Audience(true) }, onHomeBack = ::back,
         nextStep = { task -> byId[task.id].let { if (it == null) TaskBrief.parse(task.description).next else sharedNextStep(it, byId) } },
-        finishedTask = finished, onFinishedShown = { finished = null },
+        finishedTask = finished, onFinishedShown = { finished = null; leaving = null },
         openTask = openTask?.id?.takeIf { openTask.scope == selected.scope }, onTaskOpened = { if (openTask?.move == true) openWhen(openTask.id); onTaskOpened() },
         queueNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination) { selectDestination(it) } },
         queueSideNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination, rail = true) { selectDestination(it) } },
@@ -438,7 +442,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 }
             }
         } },
-        taskControls = { id, section, onOpen, closeMenu -> byId[id]?.let { task ->
+        taskControls = { id, section, onOpen, closeMenu -> (leaving?.takeIf { it.getString("id") == id } ?: byId[id])?.let { task ->
             if (section == TaskDetailSection.STATUS) DisposableEffect(id) {
                 openPage = id
                 onDispose { if (openPage == id) openPage = null; if (failed == "task:$id") failed = null }
@@ -479,7 +483,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             onReorder = { reordering = it }, onMine = { onlyMine = it }, reveal = added, onRevealed = { added = null },
             onFullQueue = { history = false; deleted = false; snoozed = false; dueOnly = false },
             audience = { Audience() },
-            personal = selected.personal,
+            personal = selected.personal, loaded = readStates != null,
             defaultView = !dueOnly && !deleted && !history && !snoozed,
             settings = settings, moves = moves, waiting = dueIds, onMove = ::openWhen, onEdit = onEdit,
             viewLabel = stringResource(when { dueOnly -> R.string.reminders_due; deleted -> R.string.task_deleted_view

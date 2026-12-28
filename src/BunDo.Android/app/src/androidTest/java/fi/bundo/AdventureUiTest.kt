@@ -193,6 +193,18 @@ class AdventureUiTest {
         } } }
         compose.onAllNodesWithText("Shopping list").assertCountEquals(0)
     }
+    @Test fun aListStillBeingReadIsNotCalledEmpty() {
+        var loaded by androidx.compose.runtime.mutableStateOf(false)
+        compose.runOnUiThread { compose.activity.setContent { BunDoTheme("light") {
+            SharedQueue(emptyList(), emptyList(), null, false, {}, {},
+                onFullQueue = {}, audience = {}, viewChoices = {}, moreActions = {},
+                viewLabel = "Active", defaultView = true, personal = false, notices = {}, settings = {}, loaded = loaded)
+        } } }
+        val empty = compose.activity.getString(R.string.queue_rest)
+        compose.onNodeWithText(empty).assertDoesNotExist()
+        compose.runOnIdle { loaded = true }
+        compose.onNodeWithText(empty).assertExists()
+    }
     private fun screenshot(name: String) {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("adventure-screen").fetchSemanticsNodes().isNotEmpty() }
         compose.waitForIdle()

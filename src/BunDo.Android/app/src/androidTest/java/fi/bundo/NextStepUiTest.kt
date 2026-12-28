@@ -360,6 +360,23 @@ class NextStepUiTest {
         compose.waitUntil(5_000) { task(2).getString("lifecycle") == "OPEN" }
     }
 
+    @Test fun aTaskFinishedOnItsPageLeavesWithoutOfferingToReopenIt() {
+        fixture()
+        open(1)
+        compose.mainClock.autoAdvance = false
+        compose.onNodeWithTag("task-complete").performClick()
+        val end = android.os.SystemClock.uptimeMillis() + 10_000
+        // Frame by frame, because what is wrong here would show only for a moment.
+        while (compose.onAllNodesWithTag("task-detail-content").fetchSemanticsNodes().isNotEmpty()) {
+            compose.onNodeWithTag("task-reopen").assertDoesNotExist()
+            assertTrue("The page did not close", android.os.SystemClock.uptimeMillis() < end)
+            compose.mainClock.advanceTimeByFrame()
+            android.os.SystemClock.sleep(4)
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitUntil(5_000) { task(1).getString("lifecycle") == "COMPLETED" }
+    }
+
     @Test fun aQuickSecondTapDoesNotFinishTheNextTask() {
         fixture()
         compose.onNodeWithTag("queue").performScrollToNode(hasTestTag("queue-row-${ids[2]}"))

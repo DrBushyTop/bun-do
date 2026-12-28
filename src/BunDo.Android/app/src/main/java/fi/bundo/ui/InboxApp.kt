@@ -284,6 +284,8 @@ private fun Queue(
     val hasDraft = state.drafts.any {
         it.key == InboxRepository.NEW_DRAFT && (it.title.isNotEmpty() || it.description.isNotEmpty())
     }
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loaded) { slow = false; if (!state.loaded) { kotlinx.coroutines.delay(500); slow = true } }
     Column(modifier.fillMaxSize()) {
         if (customList != null && state.loaded && !state.readFailed && !state.writeFailed) {
             Box(Modifier.weight(1f)) { customList(onOpen) }
@@ -292,14 +294,15 @@ private fun Queue(
             state = scroll,
             contentPadding = PaddingValues(bottom = 24.dp),
         ) {
-            item {
+            if (customList == null) item {
                 Text(stringResource(R.string.local_only), Modifier.padding(horizontal = gutter, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (state.readFailed || state.writeFailed) {
                 item { ErrorNotice(if (state.readFailed) R.string.read_failed else R.string.open_failed, onRetry) }
             } else if (!state.loaded) {
-                item {
+                // Opening usually takes a moment too short to read about.
+                if (slow) item {
                     Text(stringResource(R.string.loading), Modifier.padding(gutter))
                     LinearProgressIndicator(Modifier.fillMaxWidth())
                 }
