@@ -216,7 +216,7 @@ private fun AdventureEditor(active: AdventureChoice, tasks: Map<String, JSONObje
                     Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.testTag("adventure-stars-$index-$stars"), phase.stars == stars) } }
             }
             OutlinedTextField(phase.minutes.takeIf { it > 0 }?.toString().orEmpty(), { update(phase.copy(minutes = it.toIntOrNull() ?: 0)) },
-                label = { Text(stringResource(R.string.adventure_minutes)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                label = { Text(stringResource(R.string.adventure_minutes)) }, keyboardOptions = NumberKeys, modifier = Modifier.fillMaxWidth(), singleLine = true)
             Text(tasks[phase.rootId]?.getString("title") ?: stringResource(R.string.adventure_source_unavailable))
             ActionPair(secondary = { modifier ->
                 OutlinedButton(onClick = { draft = draft.copy(phases = draft.phases.filterIndexed { i, _ -> i != index }) }, modifier = modifier.testTag("adventure-remove-$index")) { Text(stringResource(R.string.adventure_remove)) }

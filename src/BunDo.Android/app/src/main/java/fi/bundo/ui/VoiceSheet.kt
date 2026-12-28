@@ -39,7 +39,7 @@ import fi.bundo.speech.VoiceController
 @Composable
 fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () -> Unit,
     onSaved: (String) -> Unit, target: VoiceTarget? = null, autoStart: Boolean = false,
-    onSettings: (() -> Unit)? = null, onUseDraft: ((VoiceDraft) -> Unit)? = null,
+    onSettings: ((Boolean) -> Unit)? = null, onUseDraft: ((VoiceDraft) -> Unit)? = null,
     useDraftLabel: String? = null, place: String? = null, private: Boolean = false) {
     val state by controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -114,13 +114,13 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                         SoundLevel(state.level)
                         Text(stringResource(R.string.voice_recording, "${state.seconds / 60}:${(state.seconds % 60).toString().padStart(2, '0')}"),
                             style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("recording"))
-                        Text(stringResource(if (state.localOnly || !state.onlineConfigured) R.string.voice_recording_local else R.string.voice_recording_online),
+                        Text(modifier = Modifier.offset(y = (-8).dp).widthIn(max = 296.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center, text = stringResource(if (state.localOnly || !state.onlineConfigured) R.string.voice_recording_local else R.string.voice_recording_online),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     "IDLE" -> {
                         if (state.message.isNotEmpty() && state.message !in setOf("SAVED", "INSTALLED", "EXPORTED")) {
-                            ConnectionNote(listOfNotNull(stringResource(voiceMessageResource(state.message)),
-                                stringResource(R.string.voice_failed_kept).takeIf { state.kept }).joinToString(" "),
+                            ConnectionNote(listOfNotNull(stringResource(voiceMessageResource(state.message, state.localOnly)),
+                                stringResource(R.string.voice_failed_kept).takeIf { state.kept && onSettings == null }).joinToString(" "),
                                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 if (state.message in setOf("ONLINE_FAILED", "FAILED")) R.drawable.ic_refresh_cw else R.drawable.ic_mic)
                         }
@@ -145,7 +145,9 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     "IDLE" -> if (state.reviewId == null) {
                         Button(onClick = record, modifier = wide.testTag("record")) { Text(stringResource(if (state.message.isEmpty() || state.message in setOf("SAVED", "INSTALLED", "EXPORTED", "PERMISSION", "OFFLINE_MODEL_REQUIRED"))
                             R.string.voice_record else R.string.voice_record_again)) }
-                        if (onSettings != null) TextButton(onClick = onSettings, modifier = wide.testTag("voice-settings-link")) { Text(stringResource(R.string.voice_settings)) }
+                        // A recording that could not be used is waiting there, so the button leads straight to it.
+                        if (onSettings != null) TextButton(onClick = { onSettings(state.kept) }, modifier = wide.testTag("voice-settings-link")) {
+                            Text(stringResource(if (state.kept) R.string.voice_history else R.string.voice_settings)) }
                     }
                 }
                 // Typing instead throws away what has been said, so the button says so.
@@ -286,7 +288,7 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
         danger = panel == "discard", actionTag = "voice-panel-confirm", closeTag = "voice-panel-close") {
         when (panel) {
             "original" -> Text(draft.transcript)
-            "discard" -> Text(stringResource(R.string.voice_discard_confirm))
+            "discard" -> Text(stringResource(discardWarning(state.recordings.find { it.id == id })))
             else -> {
                 Text(stringResource(R.string.voice_revision_hint))
                 OutlinedTextField(instruction, { if (InboxLimits.length(it) <= InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },
@@ -319,7 +321,11 @@ private fun RevisionChange(label: String, before: String, after: String) {
     }
 }
 
-internal fun voiceMessageResource(code: String): Int = when (code) {
+/** Deleting a draft also deletes a recording that was kept with it, so the question says so. */
+internal fun discardWarning(recording: fi.bundo.data.VoiceRecording?): Int =
+    if (recording != null && recording.state == "REVIEW" && recording.keepAudio && recording.expiresAt > System.currentTimeMillis()) R.string.voice_discard_with_audio else R.string.voice_discard_confirm
+
+internal fun voiceMessageResource(code: String, localOnly: Boolean = false): Int = when (code) {
     "PERMISSION" -> R.string.voice_permission
     "MODEL_SPACE" -> R.string.voice_model_space
     "AUDIO_SPACE" -> R.string.voice_audio_space
@@ -332,7 +338,7 @@ internal fun voiceMessageResource(code: String): Int = when (code) {
     "EXPORTED" -> R.string.voice_exported
     "SIGN_IN_REQUIRED" -> R.string.voice_sign_in_required
     "ONLINE_FAILED" -> R.string.voice_online_failed
-    "OFFLINE_MODEL_REQUIRED" -> R.string.voice_setup_required
+    "OFFLINE_MODEL_REQUIRED" -> if (localOnly) R.string.voice_setup_required_local else R.string.voice_setup_required
     "DRAFT_FAILED" -> R.string.voice_draft_failed
     "REVISION_FAILED" -> R.string.voice_revision_failed
     "REVISION_OFFLINE" -> R.string.voice_revision_offline

@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import fi.bundo.data.*
 import fi.bundo.ui.*
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -20,9 +23,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.util.Locale
-import java.util.UUID
-import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class ListsUiTest {
@@ -272,9 +272,11 @@ class ListsUiTest {
             .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertEquals(1, layouts.single().lineCount)
         compose.onNodeWithTag("list-add").performClick()
+        // What is still in the field belongs to the list too.
+        compose.onNodeWithTag("list-add-text").performScrollTo().performTextInput("Coffee")
         compose.onNodeWithTag("list-commit").assertIsEnabled().performClick()
         compose.runOnIdle {
-            assertEquals(listOf("Keys", "Milk"), committed!!.items.map { it.title })
+            assertEquals(listOf("Keys", "Milk", "Coffee"), committed!!.items.map { it.title })
             assertEquals("Spare set", committed!!.items[0].notes)
         }
         val image = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()

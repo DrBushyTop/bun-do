@@ -10,7 +10,7 @@
     <string name="reminders_time">Reminder time for tasks with only a date</string>
     <string name="reminders_time_hint">Reminders use the task\'s time zone.</string>
     <string name="reminders_offline">While offline, you may get a reminder for a task someone already finished.</string>
-    <string name="reminders_failed">Could not save reminders. Try again.</string>
+    <string name="reminders_failed">Couldn\'t save reminders. Try again.</string>
     <plurals name="reminders_waiting">
         <item quantity="one">%1$d task is waiting</item>
         <item quantity="other">%1$d tasks are waiting</item>

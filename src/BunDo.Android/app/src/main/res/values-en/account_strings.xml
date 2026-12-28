@@ -15,7 +15,7 @@
     <string name="account_delete_sign_out">Delete this account\'s local data and sign out</string>
     <string name="account_revoke_registration">Use this device instead of device %1$d</string>
     <string name="account_registration_retired">This registration expired or was revoked. Register again to unlock this account. Text on this phone stays available for recovery and is not sent to the family.</string>
-    <string name="account_register_again">Create a new device registration</string>
+    <string name="account_register_again">Register this device again</string>
     <string name="identity_registration_failed">Device registration failed. If the device limit was reached, choose an old registration to revoke.</string>
     <string name="account_texts">Saved texts: %1$d</string>
     <string name="account_recordings">Recordings: %1$d</string>

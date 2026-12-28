@@ -4,7 +4,7 @@
     <string name="capture_example">Uusi varmenne perjantaina</string>
     <string name="task_why">Miksi tämä on tärkeää</string>
     <string name="task_next">Seuraava askel</string>
-    <string name="task_next_hint">Soita huoltoon</string>
+    <string name="task_next_hint">Esim. soita huoltoon</string>
     <string name="task_links">Linkit</string>
     <string name="task_links_hint">Yksi linkki riville</string>
     <string name="task_add_why">Lisää syy</string>
@@ -48,7 +48,7 @@
     <string name="appearance_light">Vaalea</string>
     <string name="appearance_dark">Tumma</string>
     <string name="queue_rest">Mikään ei odota.</string>
-    <string name="queue_show_all">Näytä avoimet</string>
+    <string name="queue_show_all">Tyhjennä suodattimet</string>
     <string name="when_pick">Valitse</string>
     <string name="voice_discard_type">Hylkää ja kirjoita</string>
     <string name="lists_no_items">Ei vielä kohtia</string>
@@ -66,5 +66,8 @@
     <string name="adventure_preview_unavailable">Tehtävän tietoja ei ole saatavilla.</string>
     <string name="progress_activity_none">Ei vielä tapahtumia</string>
     <string name="when_hide_due">Määräpäivä ei muutu.</string>
+    <string name="when_hide_family">Piilota koko perheeltä</string>
+    <string name="when_hide_claimed">Samalla tehtävä vapautuu muille.</string>
+    <string name="when_hide_claimed_steps">Samalla sen vaiheet vapautuvat muille.</string>
     <string name="brief_count">Merkkejä askeleessa, syyssä ja linkeissä: %1$d / %2$d</string>
 </resources>

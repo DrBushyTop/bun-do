@@ -120,7 +120,7 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
                 val revisions = ReminderRevisions(data.database.shared().intents(state.scope), state, projected)
                 val tasks = projected.values.map { task ->
                     val reminder = fromProjection(state.scope, task, settings.dateOnlyTime, active)
-                    revisions.stable(task, reminder.copy(place = if (state.personal) "" else state.name,
+                    revisions.stable(task, reminder.copy(place = if (state.personal) "" else state.name, family = active.size > 1,
                         moves = moves[reminder.id] ?: 0, step = SharedChecklistActions.nextChild(task, projected),
                         completable = !task.optBoolean("isChecklist") && (reminder.claimant == null || reminder.claimant == me)))
                 }

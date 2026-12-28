@@ -244,6 +244,11 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                         }
                     }
                     if (!signedIn) signInChoices() else Column {
+                        SettingsNavigationRow(stringResource(R.string.identity_sign_out), { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
+                            Modifier.testTag("account-sign-out"), icon = lineIcon(R.drawable.ic_log_out), enabled = ready && !working && !model.busy, arrow = false)
+                        SettingsNavigationRow(stringResource(R.string.account_delete_sign_out), {
+                            confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) }
+                        }, Modifier.testTag("account-delete"), icon = lineIcon(R.drawable.ic_trash_2), enabled = ready && !working && !model.busy, arrow = false, danger = true)
                         HelpDisclosure(stringResource(R.string.account_switch)) { signInChoices() }
                         HelpDisclosure(stringResource(R.string.account_diagnostics), Modifier.testTag("account-diagnostics")) {
                             Text(stringResource(model.status))
@@ -251,11 +256,6 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                             OutlinedButton(onClick = { model.refresh() }, enabled = !model.busy && !working,
                                 modifier = Modifier.fillMaxWidth().testTag("account-refresh")) { Text(stringResource(R.string.identity_refresh)) }
                         }
-                        SettingsNavigationRow(stringResource(R.string.identity_sign_out), { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
-                            Modifier.testTag("account-sign-out"), icon = lineIcon(R.drawable.ic_log_out), enabled = ready && !working && !model.busy, arrow = false)
-                        SettingsNavigationRow(stringResource(R.string.account_delete_sign_out), {
-                            confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) }
-                        }, Modifier.testTag("account-delete"), icon = lineIcon(R.drawable.ic_trash_2), enabled = ready && !working && !model.busy, arrow = false, danger = true)
                     }
                 }
             }

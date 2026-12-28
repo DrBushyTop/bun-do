@@ -5,7 +5,7 @@
     <string name="shared_no_local">Nothing to copy.</string>
     <string name="shared_copy">Copy selected</string>
     <string name="shared_copy_new">Copy as a new task</string>
-    <string name="shared_copy_failed">Could not copy the task. Your text is still saved. Try again.</string>
+    <string name="shared_copy_failed">Couldn\'t copy the task. Your text is still saved. Try again.</string>
     <string name="shared_review">Review edits (%1$d)</string>
     <string name="shared_recovery_explanation">These changes didn\'t go through. They\'re saved on this device.</string>
     <string name="shared_conflict_reason">Someone else changed this task.</string>
@@ -21,8 +21,9 @@
     <string name="shared_missing">This task is not in the current task list.</string>
     <string name="shared_reapply">Use my edit</string>
     <string name="shared_reapply_confirm">Replace the edited fields of %1$s with your text? Other fields will stay unchanged.</string>
-    <string name="shared_dismiss">Remove from review</string>
+    <string name="shared_dismiss">Discard my change</string>
+    <string name="shared_dismiss_confirm">Discard</string>
     <string name="shared_action_failed">The change did not go through. Your text is safe. Review the current task and try again.</string>
-    <string name="shared_registration_recovery">The status of older edits could not be confirmed. Reconnect this device, then choose which text to copy.</string>
+    <string name="shared_registration_recovery">The status of older edits couldn\'t be confirmed. Reconnect this device, then choose which text to copy.</string>
     <string name="shared_import_file">Open a recovery file</string>
 </resources>

@@ -13,14 +13,14 @@
     <string name="welcome_family_name">Perheen nimi</string>
     <string name="welcome_default_name">Meidän koti</string>
     <string name="welcome_sign_in_title">Kirjaudu sisään</string>
-    <string name="welcome_sign_in_body">Perheen luomiseen ja liittymiseen tarvitaan henkilökohtainen Microsoft-tili. Paikalliset tehtäväsi pysyvät erillään.</string>
+    <string name="welcome_sign_in_body">Tarvitset henkilökohtaisen Microsoft-tilin, jos haluat luoda perheen tai liittyä siihen. Tämän puhelimen tehtävät pysyvät erillään.</string>
     <string name="welcome_sign_in">Jatka Microsoft-tilillä</string>
     <string name="welcome_sign_in_help">Apua kirjautumiseen</string>
     <string name="welcome_ready_title">Perheen lista on valmis</string>
     <string name="welcome_start">Perheen tehtäviin</string>
     <string name="welcome_invite">Kutsu joku mukaan</string>
     <string name="welcome_wait_title">Odottaa hyväksyntää</string>
-    <string name="welcome_wait_body">Vertaa alla olevaa koodia kutsun lähettäjän kanssa. Pyydä häntä hyväksymään liittymisesi.</string>
+    <string name="welcome_wait_body">Kerro koodi kutsujalle. Pyydä häntä hyväksymään pyyntösi vain, jos koodit täsmäävät.</string>
     <string name="welcome_wait_hint">Perheen tehtävät näkyvät hyväksymisen jälkeen. Voit poistua ja palata asetuksista.</string>
     <string name="welcome_invitation_title">Sinun kutsusi</string>
     <string name="welcome_invitation_unavailable">Tämä kutsu ei enää odota hyväksyntää. Pyydä perheeltäsi uusi linkki.</string>

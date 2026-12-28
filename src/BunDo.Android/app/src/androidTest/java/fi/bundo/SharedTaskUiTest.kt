@@ -249,7 +249,7 @@ class SharedTaskUiTest {
         compose.waitUntil(5_000) {
             runBlocking { data.database.shared().intents(state.scope).any { it.kind == "CreateTask" } }
         }
-        compose.onNodeWithText("Saved near the top of the list.").assertExists()
+        compose.onNodeWithText("Saved under Today.").assertExists()
         val intent = runBlocking { data.database.shared().intents(state.scope).first { it.kind == "CreateTask" } }
         assertTrue(JSONObject(intent.details!!).getBoolean("urgent"))
         assertEquals("DATE_ONLY", JSONObject(intent.details).getJSONObject("due").getString("kind"))
@@ -289,7 +289,7 @@ class SharedTaskUiTest {
         runBlocking { repository.commit(repository.draft(id).copy(description = "Offline edit")) }
         compose.openTask("Vie paperit kierrätykseen")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-last-change").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("task-last-change").assertTextContains("change on this device only", substring = true)
+        compose.onNodeWithTag("task-last-change").assertTextContains("not sent yet", substring = true)
         runBlocking {
             val row = data.database.shared().task(state.scope, id)!!
             val task = JSONObject(row.snapshot)
@@ -517,7 +517,7 @@ class SharedTaskUiTest {
         compose.onNodeWithText("1/2").performScrollTo().assertIsDisplayed()
     }
 
-    @Test fun finnishClaimCompleteAndReopenKeepDetailsOpenAndHistoryReachable() {
+    @Test fun finnishClaimAndReopenKeepDetailsOpenAndFinishingReturnsToTheList() {
         val (data, state) = fixture("fi", "light")
         compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-claim").performScrollTo().performClick()
@@ -525,9 +525,8 @@ class SharedTaskUiTest {
         compose.onNodeWithContentDescription("Alice tekee tätä").performScrollTo().assertIsDisplayed()
         screenshot("tasks-fi-light.png")
         compose.onNodeWithTag("task-complete").performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithTag("task-reopen").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("task-reopen").assertIsDisplayed()
-        compose.onNodeWithTag("back").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("queue").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("task-detail-content").assertDoesNotExist()
         compose.onNodeWithTag("queue-filter").performClick()
         compose.onNodeWithTag("task-history-view").performClick()
         compose.openTask("Vie paperit kierrätykseen")
@@ -542,7 +541,7 @@ class SharedTaskUiTest {
         val (data, state) = fixture("en", "light", claimed = true)
         compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-complete").performClick()
-        compose.onNodeWithText("Bob is working on this task. Mark it complete anyway?").assertIsDisplayed()
+        compose.onNodeWithText("Bob is working on this task").assertIsDisplayed()
         screenshot("tasks-en-light-confirm.png")
         runBlocking {
             val row = data.database.shared().base(state.scope).first {
@@ -639,7 +638,7 @@ class SharedTaskUiTest {
         val repository = SharedRepository(data.database, data.lease, state.scope, data.registrationId!!)
         val id = runBlocking { repository.taskStates.first().first().getString("id") }
         compose.onNodeWithTag("queue-row-$id").performTouchInput { swipeRight() }
-        compose.onNodeWithText("Bob is working on this task. Mark it complete anyway?").assertIsDisplayed()
+        compose.onNodeWithText("Bob is working on this task").assertIsDisplayed()
         assertTrue(runBlocking { data.database.shared().intents(state.scope).isEmpty() })
         compose.onNodeWithTag("queue-confirm-complete").performClick()
         compose.onNodeWithText("Undo").performClick()

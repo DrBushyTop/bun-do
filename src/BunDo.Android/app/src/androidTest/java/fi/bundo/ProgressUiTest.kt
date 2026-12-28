@@ -92,7 +92,7 @@ class ProgressUiTest {
         screenshot("progress-en-week")
         compose.onNodeWithTag("progress-month").performClick()
         compose.onNodeWithText("8 tasks completed").assertExists()
-        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("2 week streak")
+        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("2-week streak")
         compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("25 tasks completed in total")
         screenshot("progress-en-month")
     }
@@ -108,7 +108,7 @@ class ProgressUiTest {
     }
     @Test fun activityLinksToRetainedTaskAndShowsActor() {
         screen("en", 1f, activity = true)
-        compose.onNodeWithText("Alice marked complete").assertExists()
+        compose.onNodeWithText("Alice completed a task").assertExists()
         compose.onNodeWithTag("activity-task-$task").performClick()
         assertEquals(task, opened)
         screenshot("progress-en-activity")
@@ -159,7 +159,7 @@ class ProgressUiTest {
     @Test fun zeroCompletionsAreNormalAndShowTheirCounts() {
         screen("en", 1f, empty = true)
         compose.onNodeWithTag("progress-period-count").assertTextEquals("No completed tasks in this period.")
-        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("0 week streak")
+        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("0-week streak")
         compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("0 tasks completed in total")
     }
     @Test fun missingSnapshotOffersRefreshRatherThanInventingZeroCounts() {

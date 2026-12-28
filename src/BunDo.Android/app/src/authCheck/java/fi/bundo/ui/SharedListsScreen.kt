@@ -158,6 +158,8 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 (it.optBoolean("isChecklist") || !it.isNull("listKind")) && it.optString("lifecycle", "OPEN") == lifecycle
         }
             .sortedWith(compareByDescending<JSONObject> { it.optBoolean("listPinned") }.thenBy { it.getString("title") })
+        // Each heading stands by its own lists, with more room above it than below.
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             SectionLabel(stringResource(R.string.lists_yours), Modifier.weight(1f))
             Box {
@@ -182,7 +184,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 SettingsNavigationRow(root.getString("title"), { onOpen(root.getString("id")) }, Modifier.weight(1f),
                     value = listOfNotNull(progress, stringResource(R.string.lists_standing).takeIf { root.optString("listKind") == "STANDING" },
                         stringResource(R.string.lists_pinned).takeIf { root.optBoolean("listPinned") }).joinToString(" · ").ifEmpty { null },
-                    icon = if (root.optBoolean("listPinned")) lineIcon(R.drawable.ic_star) else null, arrow = false)
+                    arrow = false, name = true)
                 Box {
                     IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.lists_options, root.getString("title")), { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -198,7 +200,9 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             }
             if (root !== roots.last()) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         } }
-        SectionLabel(stringResource(R.string.lists_saved), Modifier.padding(top = 8.dp))
+        }
+        Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SectionLabel(stringResource(R.string.lists_saved))
         if (refreshing && workspace?.listLibrary == null) Text(stringResource(R.string.lists_loading),
             style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("lists-initial-loading"))
         else if (saved.isEmpty() && workspace?.listLibrary != null) Text(stringResource(R.string.lists_saved_empty))
@@ -208,7 +212,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SettingsNavigationRow(value.title, { prepare(value.copy(id = UUID.randomUUID().toString()), "start") }, Modifier.weight(1f),
                     value = stringResource(R.string.lists_pinned).takeIf { value.pinned },
-                    icon = if (value.pinned) lineIcon(R.drawable.ic_star) else null, enabled = enabled && currentPreview == null, arrow = false)
+                    enabled = enabled && currentPreview == null, arrow = false, name = true)
                 Box {
                     IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.lists_options, value.title), { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -223,6 +227,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 }
             }
         } }
+        }
         if (refreshFailed) TextButton(onClick = ::refresh, enabled = enabled && !busy && !refreshing,
             modifier = Modifier.testTag("lists-refresh")) { Text(refreshLabel) }
     }
@@ -250,8 +255,10 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
     var review by remember(latestVersion) { mutableStateOf(false) }
     fun update(list: SavedHouseholdList = value, checks: List<Boolean> = selected) = onChange(draft.put("list", list.json()).put("selected", JSONArray(checks)).toString())
     BackHandler(enabled = enabled, onBack = onBack)
-    var addition by remember { mutableStateOf("") }
-    val chosen = value.copy(items = value.items.filterIndexed { index, _ -> selected[index] })
+    // An item still in the field counts too, and stays there when the page is left.
+    val addition = draft.optString("addition")
+    fun type(text: String) = onChange(draft.put("addition", text).toString())
+    val chosen = value.copy(items = value.items.filterIndexed { index, _ -> selected[index] } + listOfNotNull(addition.trim().ifEmpty { null }?.let { HouseholdListItem(it) }))
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
     Column(Modifier.widthIn(max = 640.dp).fillMaxSize().imePadding().testTag("list-preview")) {
         PageHeader(stringResource(if (mode == "save") R.string.lists_save else R.string.lists_preview), onBack, enabled = enabled)
@@ -294,9 +301,9 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
                 }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(addition, { if (InboxLimits.length(it) <= 160) addition = it }, enabled = enabled && value.items.size < SharedChecklistActions.MAX_ITEMS,
+                OutlinedTextField(addition, { if (InboxLimits.length(it) <= 160) type(it) }, enabled = enabled && value.items.size < SharedChecklistActions.MAX_ITEMS,
                     placeholder = { Text(stringResource(R.string.lists_item)) }, modifier = Modifier.weight(1f).testTag("list-add-text"))
-                TextButton(onClick = { update(value.copy(items = value.items + HouseholdListItem(addition.trim())), selected + true); addition = "" },
+                TextButton(onClick = { draft.put("addition", ""); update(value.copy(items = value.items + HouseholdListItem(addition.trim())), selected + true) },
                     enabled = enabled && addition.isNotBlank() && value.items.size < SharedChecklistActions.MAX_ITEMS, modifier = Modifier.widthIn(min = 64.dp).testTag("list-add")) { Text(stringResource(R.string.lists_add), softWrap = false) }
             }
             if (chosen.json().toString().toByteArray(Charsets.UTF_8).size > 16 * 1024) Text(stringResource(R.string.lists_too_large), color = MaterialTheme.colorScheme.error)

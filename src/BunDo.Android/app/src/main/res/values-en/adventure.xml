@@ -11,8 +11,8 @@
     <string name="adventure_complete">Adventure complete</string>
     <string name="adventure_failed">Couldn’t connect, or the adventure changed. Check the current choice and try again.</string>
     <string name="adventure_unavailable">Connect to see your family’s adventure.</string>
-    <string name="adventure_empty">Plan a small adventure, or add tasks for Bun to work with.</string>
-    <string name="adventure_generating">Bun is finding a shared thread. Refresh in a moment.</string>
+    <string name="adventure_empty">Bun needs at least three suitable main tasks to suggest an adventure.</string>
+    <string name="adventure_generating">Bun is looking for tasks that go together…</string>
     <string name="adventure_generation_failed">Fresh suggestions aren’t available. You can retry when online.</string>
     <string name="adventure_expired">These suggestions have expired. Refresh online for new ones.</string>
     <string name="adventure_retry">Retry</string>
@@ -28,7 +28,7 @@
     <string name="adventure_replace">Choose another task</string>
     <string name="adventure_remove">Remove from adventure</string>
     <string name="adventure_save">Save for everyone</string>
-    <string name="adventure_edit_invalid">Give each phase a name and an estimate of 1–1440 minutes.</string>
+    <string name="adventure_edit_invalid">Give each step a name and a duration of 1 to 1,440 minutes.</string>
     <string name="adventure_no_roots">No tasks left in this adventure. An empty adventure does not count as complete.</string>
     <string name="adventure_no_replacements">No other main tasks are available.</string>
     <string name="adventure_dismiss">Back to suggestions</string>

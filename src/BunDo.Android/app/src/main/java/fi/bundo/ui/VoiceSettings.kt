@@ -38,7 +38,7 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
         BunDialog(stringResource(if (draft) R.string.voice_discard_draft else R.string.voice_delete), { deleting = null },
             action = stringResource(R.string.delete), onAction = { deleting = null; controller.delete(id) },
             enabled = !state.busy, danger = true, actionTag = "voice-confirm-delete") {
-            Text(stringResource(R.string.voice_discard_confirm))
+            Text(stringResource(discardWarning(state.recordings.find { it.id == id })))
         }
     }
     if (choosingMode) BunDialog(stringResource(R.string.voice_model), { choosingMode = false }) {
@@ -58,7 +58,7 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
         if (!history && !setup) {
             SettingsNavigationRow(stringResource(R.string.voice_model), { choosingMode = true }, Modifier.testTag("voice-mode"),
                 value = stringResource(if (state.localOnly) R.string.voice_model_local else R.string.voice_model_auto), enabled = !state.busy)
-            Text(stringResource(if (state.localOnly) R.string.voice_model_local_hint else R.string.voice_model_auto_hint), style = MaterialTheme.typography.bodyMedium)
+            Text(stringResource(if (state.localOnly && state.modelReady) R.string.voice_model_local_ready else if (state.localOnly) R.string.voice_model_local_hint else R.string.voice_model_auto_hint), style = MaterialTheme.typography.bodyMedium)
             SettingToggleRow(stringResource(R.string.voice_analysis_setting), state.analyze, { controller.configure(analyze = it) },
                 Modifier.testTag("voice-analyze"), enabled = !state.busy, hint = stringResource(R.string.voice_analysis_hint))
             SettingToggleRow(stringResource(R.string.voice_keep_audio), state.keepAudio, { controller.configure(keepAudio = it) },
@@ -112,7 +112,7 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
                 }
             }
         }
-        if (state.message.isNotEmpty() && state.message != "SAVED") Text(stringResource(voiceMessageResource(state.message)), style = MaterialTheme.typography.bodyMedium)
+        if (state.message.isNotEmpty() && state.message != "SAVED") Text(stringResource(voiceMessageResource(state.message, state.localOnly)), style = MaterialTheme.typography.bodyMedium)
     }
     }
 }

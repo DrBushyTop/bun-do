@@ -13,9 +13,9 @@
     <string name="back">Back</string>
     <string name="character_count">Characters: %1$d / %2$d</string>
     <string name="too_long">Text is too long. Character limit: %1$d. Your draft is kept.</string>
-    <string name="write_failed">Could not save. Your text is still here. Free up storage if needed, then try again.</string>
-    <string name="read_failed">Could not open the list on this phone. No data was deleted. Try again.</string>
-    <string name="open_failed">Could not open the draft for editing. No data was deleted. Try again.</string>
+    <string name="write_failed">Couldn\'t save. Your text is still here. Free up storage if needed, then try again.</string>
+    <string name="read_failed">Couldn\'t open the list on this phone. No data was deleted. Try again.</string>
+    <string name="open_failed">Couldn\'t open the draft for editing. No data was deleted. Try again.</string>
     <string name="retry">Try again</string>
     <string name="loading">Opening your list…</string>
     <string name="settings">Settings</string>
@@ -54,6 +54,7 @@
     <string name="voice_saved">Task saved.</string>
     <string name="voice_exported">Audio exported.</string>
     <string name="task_delete">Delete task</string>
+    <string name="task_delete_repeat_warning">The repeat stops too. Restoring the task does not start it again.</string>
     <string name="task_restore">Restore task</string>
     <string name="task_undo">Undo</string>
     <string name="task_deleted">Task deleted</string>
@@ -66,9 +67,9 @@
     <string name="checklist_items">One step per line</string>
     <string name="checklist_progress">Done %1$d / %2$d</string>
     <string name="checklist_empty">No active steps. Add a step or restore a deleted one.</string>
-    <string name="checklist_save_failed">Could not save the steps. Your text is still here. Try again.</string>
+    <string name="checklist_save_failed">Couldn\'t save the steps. Your text is still here. Try again.</string>
     <string name="task_snooze">Hide</string>
-    <string name="task_snoozed">Hidden. Show it again before claiming or completing a step.</string>
+    <string name="task_snoozed">The whole list is hidden. Open the list and choose Move, then Show it now.</string>
     <string name="task_snoozed_view">Hidden</string>
     <string name="repeat_on_weekday">Every %1$s</string>
     <string name="repeat_daily">Daily</string>
@@ -94,8 +95,8 @@
     </plurals>
     <string name="progress_bucket">%1$s, completed: %2$d</string>
     <plurals name="progress_streak">
-        <item quantity="one">%1$d week streak</item>
-        <item quantity="other">%1$d week streak</item>
+        <item quantity="one">%1$d-week streak</item>
+        <item quantity="other">%1$d-week streak</item>
     </plurals>
     <string name="progress_streak_explanation">Complete at least one task each week to keep the streak. You have until the end of this week.</string>
     <plurals name="progress_lifetime">
@@ -105,7 +106,7 @@
     <string name="progress_next_milestone">Next milestone: %1$d</string>
     <string name="progress_counting_explanation">Each main task counts once. Tasks finished offline count after you\'re back online. Weeks start on Monday. Times use %1$s.</string>
     <string name="activity_created">%1$s added a task</string>
-    <string name="activity_completed">%1$s marked complete</string>
+    <string name="activity_completed">%1$s completed a task</string>
     <string name="activity_cancelled">%1$s marked a task not needed</string>
     <string name="activity_reopened">%1$s reopened a task</string>
     <string name="activity_deleted">%1$s deleted a task</string>
@@ -133,6 +134,7 @@
     <string name="voice_interrupted_short">Recording was interrupted. You can try again.</string>
     <string name="voice_canceled_short">Canceled.</string>
     <string name="voice_setup_required">Download offline speech in Settings, or sign in and connect to the internet.</string>
+    <string name="voice_setup_required_local">First download Offline speech in Settings.</string>
     <string name="voice_analysis_failed">Couldn\'t get an AI suggestion. You can edit and save your dictated text.</string>
     <string name="voice_failed_short">Speech couldn’t be turned into text. Record again or type your task.</string>
     <string name="voice_model">Speech recognition</string>
@@ -140,6 +142,7 @@
     <string name="voice_model_local">On device</string>
     <string name="voice_model_auto_hint">Online audio goes to Microsoft Azure. Without a connection, the downloaded speech model runs on this device.</string>
     <string name="voice_model_local_hint">Audio stays on this device. Download offline speech below before recording.</string>
+    <string name="voice_model_local_ready">Audio stays on this device.</string>
     <string name="voice_model_installed">Downloaded and ready</string>
     <string name="voice_analysis_setting">AI suggestions</string>
     <string name="voice_analysis_hint">Bun Do sends your dictated text online, including tasks in Only me. You review the suggestion before saving.</string>
@@ -150,7 +153,7 @@
     <string name="voice_resume_draft">Resume task review</string>
     <string name="voice_recording_local">Audio stays on this phone.</string>
     <string name="voice_recording_online">When online, Microsoft Azure transcribes your recording.</string>
-    <string name="voice_draft_failed">Could not save your draft. Keep this view open and try saving again.</string>
+    <string name="voice_draft_failed">Couldn\'t save your draft. Keep this view open and try saving again.</string>
     <string name="task_actions_menu">Task options</string>
     <string name="voice_revision_preview">Review changes</string>
     <string name="voice_revision_unchanged">No changes suggested.</string>
@@ -158,6 +161,7 @@
     <string name="voice_revision_keep">Keep current draft</string>
     <string name="voice_revision_action">Revise with AI</string>
     <string name="voice_discard_confirm">This cannot be undone.</string>
+    <string name="voice_discard_with_audio">The recording is also deleted from this device. This cannot be undone.</string>
     <string name="voice_revision_question">What would you like to change?</string>
     <string name="voice_revision_hint">Say or type your changes. You can add several steps at once.</string>
     <string name="voice_revision_instruction">Your changes</string>
@@ -232,15 +236,15 @@
     <string name="visibility_repeat_moved">Change visibility on the current repeat instead of an older occurrence.</string>
     <string name="visibility_pending">The visibility change has not been confirmed. Your saved request will retry when connected. Refresh tasks to check its result.</string>
     <string name="visibility_no_household">Create or join a family in Family and account before sharing.</string>
-    <string name="visibility_draft_conflict">The other audience already has an unfinished capture. Your draft is saved here. Finish the other draft before moving this one.</string>
+    <string name="visibility_draft_conflict">The other list already has a draft. This draft is saved here. Finish the other one first.</string>
     <string name="visibility_pending_title">Pending visibility changes</string>
     <string name="visibility_keep_private">Keep private</string>
     <string name="visibility_already_shared">This task has already been shared. You can make it private from the family list.</string>
     <string name="lists_completed">Completed</string>
     <string name="lists_completed_empty">No completed lists.</string>
     <string name="lists_loading">Loading saved lists…</string>
-    <string name="lists_refresh_failed">Could not refresh saved lists. Your saved content is still available. Try Refresh.</string>
-    <string name="lists_load_failed">Could not load saved lists. Check your connection and try Refresh.</string>
+    <string name="lists_refresh_failed">Couldn\'t refresh saved lists. Your saved content is still available. Try Refresh.</string>
+    <string name="lists_load_failed">Couldn\'t load saved lists. Check your connection and try Refresh.</string>
     <string name="refresh_adventures">Refresh adventures</string>
     <string name="refresh_progress">Refresh family statistics</string>
     <string name="refresh_journey">Refresh shared journey</string>
@@ -250,7 +254,7 @@
     <string name="lists_choose_type">What do you need a list for?</string>
     <string name="lists_groceries_hint">One list, ready for every shop.</string>
     <string name="lists_cottage_hint">Choose what this trip needs.</string>
-    <string name="lists_cleaning_hint">Start with the rooms that need attention.</string>
+    <string name="lists_cleaning_hint">Choose the cleaning tasks.</string>
     <string name="lists_hosting_hint">A short list before people arrive.</string>
     <string name="lists_seasonal_hint">Choose the jobs that fit your home.</string>
     <string name="lists_blank_hint">Name it and add your own items.</string>

@@ -16,5 +16,5 @@
     <string name="feedback_completed">Task completed</string>
     <string name="account_recovery_details">Saved work and recovery</string>
     <string name="account_diagnostics">Connection details</string>
-    <string name="account_recovery_needed">Some saved work could not be opened. Sign in to check what can be recovered.</string>
+    <string name="account_recovery_needed">Some saved work couldn\'t be opened. Sign in to check what can be recovered.</string>
 </resources>

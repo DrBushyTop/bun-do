@@ -15,7 +15,7 @@
     <string name="account_delete_sign_out">Poista tämän tilin paikalliset tiedot ja kirjaudu ulos</string>
     <string name="account_revoke_registration">Korvaa laite %1$d tällä laitteella</string>
     <string name="account_registration_retired">Rekisteröinti on vanhentunut tai poistettu. Avaa tili rekisteröimällä laite uudelleen. Paikalliset tekstit säilyvät palautusta varten eikä niitä lähetetä perheelle.</string>
-    <string name="account_register_again">Luo uusi laiterekisteröinti</string>
+    <string name="account_register_again">Rekisteröi laite uudelleen</string>
     <string name="identity_registration_failed">Laitteen rekisteröinti epäonnistui. Jos laiteraja täyttyi, valitse vanha rekisteröinti poistettavaksi.</string>
     <string name="account_texts">Tallennettuja tekstejä: %1$d</string>
     <string name="account_recordings">Äänityksiä: %1$d</string>

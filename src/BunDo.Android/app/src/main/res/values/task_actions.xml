@@ -12,7 +12,8 @@
     <string name="task_cancelled_by">Ei tarvita · %1$s</string>
     <string name="task_former_member">Entinen jäsen</string>
     <string name="task_household_member">Perheenjäsen</string>
-    <string name="task_confirm_other">%1$s tekee tätä tehtävää. Merkitäänkö se silti valmiiksi?</string>
+    <string name="task_confirm_other">%1$s tekee tätä tehtävää</string>
+    <string name="task_confirm_done">Merkitäänkö se silti valmiiksi?</string>
     <string name="task_changed_retry">Muutos ei onnistunut. Tarkista tehtävä ja yritä uudelleen.</string>
     <string name="task_active_view">Tehtävät</string>
     <string name="task_history_view">Valmiit ja tarpeettomat</string>

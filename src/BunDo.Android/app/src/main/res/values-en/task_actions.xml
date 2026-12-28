@@ -12,7 +12,8 @@
     <string name="task_cancelled_by">Not needed · %1$s</string>
     <string name="task_former_member">Former member</string>
     <string name="task_household_member">Family member</string>
-    <string name="task_confirm_other">%1$s is working on this task. Mark it complete anyway?</string>
+    <string name="task_confirm_other">%1$s is working on this task</string>
+    <string name="task_confirm_done">Mark it done anyway?</string>
     <string name="task_changed_retry">Couldn\'t make that change. Check the task and try again.</string>
     <string name="task_active_view">Tasks</string>
     <string name="task_history_view">Done and not needed</string>

@@ -11,9 +11,9 @@ internal object SharedChecklistActions {
     fun childIds(task: JSONObject): List<String> = task.optJSONArray("childOrder")?.let { a ->
         (0 until a.length()).map(a::getString)
     }.orEmpty()
-    /** The first open step of a checklist, or nothing. */
+    /** The first step of a checklist that can be done now, or nothing. */
     fun nextChild(task: JSONObject, tasks: Map<String, JSONObject>): String = if (!task.optBoolean("isChecklist")) "" else childIds(task).mapNotNull(tasks::get)
-        .firstOrNull { it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" }?.getString("title").orEmpty()
+        .firstOrNull { it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" && !snoozed(it, emptyMap()) }?.getString("title").orEmpty()
     fun childIds(intent: SharedIntent, registration: String): List<String> = if (intent.kind in splitKinds)
         (1..JSONObject(checkNotNull(intent.taskAction)).getJSONObject("payload").getJSONArray("items").length())
             .map { SharedProtocol.taskId(registration, intent.sequence, it) } else emptyList()

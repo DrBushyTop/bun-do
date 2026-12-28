@@ -71,7 +71,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                         Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.semantics { contentDescription = label }, phase.stars == stars) } }
                 }
                 OutlinedTextField(phase.minutes.takeIf { it > 0 }?.toString().orEmpty(), { update(phase.copy(minutes = it.toIntOrNull() ?: 0)) },
-                    label = { Text(stringResource(R.string.adventure_minutes)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    label = { Text(stringResource(R.string.adventure_minutes)) }, keyboardOptions = NumberKeys, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 TextButton(onClick = {
                     keyboard?.hide(); focus.clearFocus(force = true)
                     draft = draft!!.copy(phases = draft!!.phases.filterIndexed { i, _ -> i != index })
@@ -114,7 +114,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                         { minutes = preset }, Modifier.testTag("guided-time-$preset"), minutes == preset)
                 }
             }
-            OutlinedTextField(minutes, { minutes = it }, label = { Text(stringResource(R.string.guided_custom_minutes)) }, singleLine = true,
+            OutlinedTextField(minutes, { minutes = it }, label = { Text(stringResource(R.string.guided_custom_minutes)) }, keyboardOptions = NumberKeys, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("guided-time"), isError = invalidTime,
                 supportingText = { if (invalidTime) Text(stringResource(R.string.guided_time_invalid), Modifier.testTag("guided-time-error")) })
             Text(stringResource(R.string.guided_preview_hint), style = MaterialTheme.typography.bodySmall)

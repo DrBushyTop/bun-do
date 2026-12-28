@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -76,6 +77,10 @@ internal fun WelcomeScreen(
         else -> R.string.welcome_invitation_title
     }
     BackHandler(enabled = !busy, onBack = actions.back)
+    // Each page starts from its top, without the keyboard of the one before it.
+    val focus = LocalFocusManager.current
+    LaunchedEffect(title) { focus.clearFocus() }
+    val scroll = key(title) { rememberScrollState() }
     Scaffold(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
         topBar = {
@@ -86,7 +91,7 @@ internal fun WelcomeScreen(
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState())
+                Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(scroll)
                     .padding(horizontal = 24.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
@@ -122,7 +127,7 @@ internal fun WelcomeScreen(
                         TextButton(onClick = actions.accountHelp, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(R.string.welcome_sign_in_help)) }
                     }
                     progress.step == WelcomeStep.START -> {
-                        WelcomeButton(stringResource(R.string.welcome_local), "welcome-local", !busy, actions.dismiss)
+                        WelcomeButton(stringResource(R.string.welcome_local), "welcome-local", !busy, onClick = actions.dismiss)
                         Text(stringResource(R.string.welcome_local_body), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                         OutlinedButton(onClick = actions.family, enabled = !busy,
@@ -159,19 +164,21 @@ internal fun WelcomeScreen(
                             enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("welcome-your-name"))
                         if (progress.step == WelcomeStep.JOIN) OutlinedTextField(
                             progress.link, { if (it.length <= 512) actions.edit(progress.copy(link = it)) },
-                            label = { Text(stringResource(R.string.household_link)) }, maxLines = 4,
+                            label = { Text(stringResource(R.string.household_link)) }, keyboardOptions = LinkKeys, maxLines = 4,
                             enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("welcome-link"))
                         val valid = progress.displayName.isNotBlank() &&
                             if (progress.step == WelcomeStep.CREATE) progress.name.isNotBlank() else InvitationLink.parse(progress.link) != null
                         if (progress.step == WelcomeStep.JOIN && progress.link.isNotBlank() && InvitationLink.parse(progress.link) == null)
                             Text(stringResource(R.string.household_invalid_link), color = MaterialTheme.colorScheme.error)
                         WelcomeButton(stringResource(if (progress.step == WelcomeStep.CREATE) R.string.welcome_create else R.string.household_request_join),
-                            "welcome-submit", valid && !busy, actions.submit)
+                            "welcome-submit", valid && !busy, onClick = actions.submit)
                     }
                     progress.step == WelcomeStep.HOME -> {
                         if (home?.active == true && !home.deleted) {
                             Text(home.name, style = MaterialTheme.typography.titleLarge)
-                            WelcomeButton(stringResource(R.string.welcome_start), "welcome-enter", !busy, actions.enter)
+                            // Someone at the door comes first. Until they are let in, going on is the quieter choice.
+                            val waiting = home.owner && home.invitations.any { it.phase == "Pending" }
+                            WelcomeButton(stringResource(R.string.welcome_start), "welcome-enter", !busy, !waiting, actions.enter)
                             if (home.owner) {
                                 OutlinedButton(onClick = if (hasShareLink) actions.share else actions.invite, enabled = !busy,
                                     modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-invite")) {
@@ -184,7 +191,7 @@ internal fun WelcomeScreen(
                                     Text(invitation.code, style = MaterialTheme.typography.headlineSmall)
                                     Text(stringResource(R.string.household_owner_match))
                                     OutlinedTextField(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
-                                        label = { Text(stringResource(R.string.household_confirm_code)) }, singleLine = true,
+                                        keyboardOptions = NumberKeys, label = { Text(stringResource(R.string.household_confirm_code)) }, singleLine = true,
                                         enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("welcome-confirm-${invitation.id}"))
                                     WelcomeButton(stringResource(R.string.household_approve), "welcome-approve-${invitation.id}",
                                         code.length == 6 && !busy) { actions.approve(invitation, code) }
@@ -197,7 +204,7 @@ internal fun WelcomeScreen(
                                     modifier = Modifier.testTag("welcome-code"))
                                 Text(stringResource(R.string.welcome_wait_hint))
                             } else if (!busy) Text(stringResource(R.string.welcome_invitation_unavailable))
-                            WelcomeButton(stringResource(R.string.welcome_check), "welcome-refresh", !busy, actions.refresh)
+                            WelcomeButton(stringResource(R.string.welcome_check), "welcome-refresh", !busy, onClick = actions.refresh)
                             if (pending == null) TextButton(onClick = actions.join, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
                                 Text(stringResource(R.string.welcome_new_invitation))
                             }
@@ -217,6 +224,7 @@ internal fun WelcomeScreen(
 private val LightPaper = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(1f, 249f / 247f, 244f / 243f, 1f) })
 
 @Composable
-private fun WelcomeButton(label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick, enabled = enabled, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tag)) { Text(label) }
+private fun WelcomeButton(label: String, tag: String, enabled: Boolean, filled: Boolean = true, onClick: () -> Unit) {
+    val modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag(tag)
+    if (filled) Button(onClick, modifier, enabled) { Text(label) } else OutlinedButton(onClick, modifier, enabled) { Text(label) }
 }

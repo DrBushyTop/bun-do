@@ -19,12 +19,12 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 
-/** Navigation has one full-width target. Values wrap under labels at large text sizes. */
+/** Navigation has one full-width target. Values wrap under labels at large text sizes. A [name] someone wrote is stronger than a setting. */
 @Composable
 internal fun SettingsNavigationRow(
     label: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     value: String? = null, icon: ImageVector? = null, enabled: Boolean = true,
-    leading: (@Composable () -> Unit)? = null, drawing: Int? = null, arrow: Boolean = true, danger: Boolean = false,
+    leading: (@Composable () -> Unit)? = null, drawing: Int? = null, arrow: Boolean = true, danger: Boolean = false, name: Boolean = false,
 ) {
     val ink = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp).alpha(if (enabled) 1f else 0.38f)
@@ -33,7 +33,7 @@ internal fun SettingsNavigationRow(
         if (leading != null) leading() else if (drawing != null) Icon(androidx.compose.ui.res.painterResource(drawing), null, Modifier.size(20.dp), tint = ink)
         else if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = ink)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = MaterialTheme.typography.bodyLarge, color = if (danger) ink else Color.Unspecified)
+            Text(label, style = if (name) MaterialTheme.typography.titleSmall else MaterialTheme.typography.bodyLarge, color = if (danger) ink else Color.Unspecified)
             if (value != null) Text(value, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (arrow) Icon(lineIcon(R.drawable.ic_chevron_right), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)

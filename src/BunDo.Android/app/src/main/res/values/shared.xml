@@ -21,7 +21,8 @@
     <string name="shared_missing">Tehtävää ei ole nykyisessä tehtävälistassa.</string>
     <string name="shared_reapply">Käytä omaa muokkausta</string>
     <string name="shared_reapply_confirm">Korvataanko tehtävän %1$s muokatut kentät omalla tekstilläsi? Muut kentät säilyvät.</string>
-    <string name="shared_dismiss">Poista tarkistettavista</string>
+    <string name="shared_dismiss">Hylkää oma muutos</string>
+    <string name="shared_dismiss_confirm">Hylkää</string>
     <string name="shared_action_failed">Muutos ei onnistunut. Tekstisi on tallessa. Tarkista tehtävän nykyinen sisältö ja yritä uudelleen.</string>
     <string name="shared_registration_recovery">Vanhojen muokkausten tilaa ei voitu varmistaa. Yhdistä laite uudelleen ja valitse sitten itse kopioitavat tekstit.</string>
     <string name="shared_import_file">Avaa palautustiedosto</string>

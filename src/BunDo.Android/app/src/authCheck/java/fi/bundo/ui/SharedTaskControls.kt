@@ -100,14 +100,19 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
     val me = membership?.optString("me")
     val claimant = taskClaimant(task, membership)
     var confirmation by remember(id) { mutableStateOf<SharedTaskAction?>(null) }
+    var deleting by remember(id) { mutableStateOf(false) }
     val tasks = ordered.associateBy { it.getString("id") }
     val parentId = task.nullableString("parentId")
     val isChecklist = task.optBoolean("isChecklist")
     val snoozed = fi.bundo.data.SharedChecklistActions.snoozed(task, tasks)
     val canAct = enabled && me != null
     fun act(kind: String) = onAction(SharedTaskAction(kind, task.toString()))
+    // Restoring a task brings it back, but not the repeat that ended with it. An older finished task leaves the repeat alone.
+    val repeat = task.optJSONObject("repeat")?.takeIf { it.optBoolean("active") }?.optString("id")
+    val stopsRepeat = repeat != null && (open || ordered.none { it.getString("id") != id && it.isNull("deletion") &&
+        it.optString("lifecycle", "OPEN") == "OPEN" && it.optJSONObject("repeat")?.optString("id") == repeat })
     when (section) {
-        TaskDetailSection.STATUS -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        TaskDetailSection.STATUS -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (parentId != null) tasks[parentId]?.let { parent ->
                 AddRow(parent.getString("title"), { onOpen(parentId) }, Modifier.testTag("checklist-parent"), icon = R.drawable.ic_list_checks)
             }
@@ -161,14 +166,16 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
             MenuDivider()
             // After several moves the page itself offers this.
             if (open && moves < DECISION_MOVES) MenuAction(R.string.task_cancel, R.drawable.ic_circle_x, "task-cancel", canAct) { act("CancelTask") }
-            MenuAction(R.string.task_delete, R.drawable.ic_trash_2, "task-delete", canAct, danger = true) { act("DeleteTask") }
+            MenuAction(R.string.task_delete, R.drawable.ic_trash_2, "task-delete", canAct, danger = true) { if (stopsRepeat) deleting = true else act("DeleteTask") }
         }
         else -> Unit
     }
+    if (deleting) BunDialog(stringResource(R.string.task_delete), { deleting = false }, action = stringResource(R.string.delete), enabled = canAct, danger = true,
+        actionTag = "task-confirm-delete", onAction = { deleting = false; act("DeleteTask") }) { Text(stringResource(R.string.task_delete_repeat_warning)) }
     confirmation?.let { action ->
-        BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_complete), enabled = canAct,
+        BunDialog(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)), { confirmation = null }, action = stringResource(R.string.task_done), enabled = canAct,
             actionTag = "task-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
-            Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
+            Text(stringResource(R.string.task_confirm_done))
         }
     }
 }

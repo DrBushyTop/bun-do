@@ -55,6 +55,7 @@
     <string name="voice_saved">Tehtävä tallennettu.</string>
     <string name="voice_exported">Äänitiedosto viety.</string>
     <string name="task_delete">Poista tehtävä</string>
+    <string name="task_delete_repeat_warning">Myös toisto päättyy. Tehtävän palauttaminen ei käynnistä sitä uudelleen.</string>
     <string name="task_restore">Palauta tehtävä</string>
     <string name="task_undo">Kumoa</string>
     <string name="task_deleted">Tehtävä poistettu</string>
@@ -69,7 +70,7 @@
     <string name="checklist_empty">Ei aktiivisia vaiheita. Lisää vaihe tai palauta poistettu vaihe.</string>
     <string name="checklist_save_failed">Vaiheita ei voitu tallentaa. Tekstisi on yhä tässä. Yritä uudelleen.</string>
     <string name="task_snooze">Piilota</string>
-    <string name="task_snoozed">Piilotettu. Näytä se ennen varaamista tai valmiiksi merkitsemistä.</string>
+    <string name="task_snoozed">Koko lista on piilossa. Avaa lista ja valitse Siirrä, sitten Näytä nyt.</string>
     <string name="task_snoozed_view">Piilotetut</string>
     <string name="repeat_on_weekday">Viikoittain: %1$s</string>
     <string name="repeat_daily">Päivittäin</string>
@@ -106,9 +107,9 @@
     <string name="progress_next_milestone">Seuraava etappi: %1$d</string>
     <string name="progress_counting_explanation">Jokainen päätehtävä lasketaan kerran. Ilman verkkoyhteyttä tehdyt tehtävät lasketaan, kun yhteys palaa. Viikko alkaa maanantaina. Aikavyöhyke on %1$s.</string>
     <string name="activity_created">%1$s lisäsi tehtävän</string>
-    <string name="activity_completed">%1$s merkitsi valmiiksi</string>
+    <string name="activity_completed">%1$s merkitsi tehtävän valmiiksi</string>
     <string name="activity_cancelled">%1$s merkitsi tehtävän tarpeettomaksi</string>
-    <string name="activity_reopened">%1$s avasi uudelleen</string>
+    <string name="activity_reopened">%1$s avasi tehtävän uudelleen</string>
     <string name="activity_deleted">%1$s poisti tehtävän</string>
     <string name="activity_restored">%1$s palautti tehtävän</string>
     <string name="activity_claimed">%1$s otti tehtävän</string>
@@ -127,13 +128,14 @@
     <string name="voice_settings">Puhe ja äänitykset</string>
     <string name="voice_review">Tarkista tehtävä</string>
     <string name="voice_analyzing">Muotoillaan tehtävää…</string>
-    <string name="voice_use_transcript">Käytä litterointia</string>
-    <string name="voice_original">Alkuperäinen litterointi</string>
+    <string name="voice_use_transcript">Käytä sanelun tekstiä</string>
+    <string name="voice_original">Alkuperäinen saneluteksti</string>
     <string name="voice_review_invalid">Kirjoita enintään 16 eri vaihetta. Yhdessä vaiheessa saa olla enintään 160 merkkiä.</string>
     <string name="voice_discard_draft">Poista luonnos</string>
     <string name="voice_interrupted_short">Äänitys keskeytyi. Voit yrittää uudelleen.</string>
     <string name="voice_canceled_short">Peruutettu.</string>
     <string name="voice_setup_required">Lataa puheentunnistus asetuksista tai kirjaudu sisään ja käytä verkkoyhteyttä.</string>
+    <string name="voice_setup_required_local">Lataa ensin puheentunnistus asetusten kohdasta Puhe ilman verkkoyhteyttä.</string>
     <string name="voice_analysis_failed">Tekoäly ei saanut ehdotusta valmiiksi. Voit muokata ja tallentaa sanelun tekstin.</string>
     <string name="voice_failed_short">Puhetta ei saatu tekstiksi. Äänitä uudelleen tai kirjoita tehtävä.</string>
     <string name="voice_model">Puheentunnistus</string>
@@ -141,6 +143,7 @@
     <string name="voice_model_local">Vain laitteella</string>
     <string name="voice_model_auto_hint">Verkossa ääni lähetetään Microsoft Azureen. Ilman yhteyttä ladattu puhemalli toimii tällä laitteella.</string>
     <string name="voice_model_local_hint">Ääni pysyy tällä laitteella. Lataa puhemalli alta ennen äänittämistä.</string>
+    <string name="voice_model_local_ready">Ääni pysyy tällä laitteella.</string>
     <string name="voice_model_installed">Ladattu ja käyttövalmis</string>
     <string name="voice_analysis_setting">Tekoälyn ehdotukset</string>
     <string name="voice_analysis_hint">Bun Do lähettää sanelun tekstin verkkoon myös Vain minä -listalla. Tarkistat ehdotuksen ennen tallentamista.</string>
@@ -159,6 +162,7 @@
     <string name="voice_revision_keep">Säilytä nykyinen luonnos</string>
     <string name="voice_revision_action">Muokkaa tekoälyllä</string>
     <string name="voice_discard_confirm">Tätä ei voi perua.</string>
+    <string name="voice_discard_with_audio">Myös äänitys poistetaan tältä laitteelta. Tätä ei voi perua.</string>
     <string name="voice_revision_question">Mitä haluat muuttaa?</string>
     <string name="voice_revision_hint">Sano tai kirjoita muutokset. Voit lisätä monta vaihetta kerralla.</string>
     <string name="voice_revision_instruction">Toivomasi muutokset</string>
@@ -225,7 +229,7 @@
     <string name="visibility_share">Jaa perheelle</string>
     <string name="visibility_make_private">Muuta yksityiseksi</string>
     <string name="visibility_private_warning">Siirrä tehtävä ja sen vaiheet Vain minä -listalle. Perhe ei enää saa muutoksia. Heille jää se, minkä he ovat jo nähneet tai mikä on tallessa heidän laitteillaan.</string>
-    <string name="visibility_share_warning">Jaa tämä sisältö perheelle %1$s. Tallenteet, alkuperäinen teksti ja yksityinen muokkaushistoria jäävät yksityisiksi. Poistettuja vaiheita ei jaeta.</string>
+    <string name="visibility_share_warning">Jaa tämä sisältö perheelle %1$s. Äänitykset, alkuperäinen teksti ja yksityinen muokkaushistoria jäävät yksityisiksi. Poistettuja vaiheita ei jaeta.</string>
     <string name="visibility_repeat_warning">Tulevat toistot siirtyvät tehtävän mukana. Niissä käytetään tätä tallennettua nimeä ja kuvausta:</string>
     <string name="visibility_adventure">Poista tehtävä ensin käynnissä olevasta seikkailusta ja yritä uudelleen.</string>
     <string name="visibility_creator">Voit muuttaa vain itse luomiesi tehtävien ja vaiheiden näkyvyyttä.</string>
@@ -233,7 +237,7 @@
     <string name="visibility_repeat_moved">Muuta nykyisen toiston näkyvyyttä vanhan esiintymän sijaan.</string>
     <string name="visibility_pending">Näkyvyyden muutosta ei ole vahvistettu. Tallennettua pyyntöä yritetään uudelleen, kun yhteys toimii. Tarkista tulos päivittämällä tehtävät.</string>
     <string name="visibility_no_household">Luo perhe tai liity perheeseen kohdassa Perhe ja tili ennen jakamista.</string>
-    <string name="visibility_draft_conflict">Toisessa näkymässä on jo keskeneräinen tehtävä. Luonnoksesi on tallennettu tänne. Viimeistele toinen luonnos ennen tämän siirtämistä.</string>
+    <string name="visibility_draft_conflict">Toisella listalla on jo luonnos. Tämä luonnos on tallessa. Viimeistele toinen ensin.</string>
     <string name="visibility_pending_title">Keskeneräiset näkyvyyden muutokset</string>
     <string name="visibility_keep_private">Pidä yksityisenä</string>
     <string name="visibility_already_shared">Tehtävä on jo jaettu. Voit muuttaa sen yksityiseksi perheen listalta.</string>
@@ -251,7 +255,7 @@
     <string name="lists_choose_type">Mihin tarvitset listan?</string>
     <string name="lists_groceries_hint">Sama lista seuraavallekin kauppareissulle.</string>
     <string name="lists_cottage_hint">Valitse tämän matkan tavarat.</string>
-    <string name="lists_cleaning_hint">Aloita huomiota kaipaavista huoneista.</string>
+    <string name="lists_cleaning_hint">Valitse siivoustyöt.</string>
     <string name="lists_hosting_hint">Valmistelut ennen vieraiden saapumista.</string>
     <string name="lists_seasonal_hint">Valitse omaan kotiisi sopivat työt.</string>
     <string name="lists_blank_hint">Nimeä lista ja lisää omat kohdat.</string>

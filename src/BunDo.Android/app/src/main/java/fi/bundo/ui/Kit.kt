@@ -14,6 +14,7 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ButtonDefaults
@@ -41,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
@@ -54,6 +56,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -71,6 +75,23 @@ import fi.bundo.data.TaskLink
 private val ButtonShape = RoundedCornerShape(10.dp)
 private val ButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
 
+/** What a control is drawn on. On dark only its edge is drawn: a fill darker than the sheet or dialog behind it would look like a hole. */
+@Composable
+private fun controlFill() = if (darkTheme()) Color.Transparent else MaterialTheme.colorScheme.surfaceContainerLowest
+
+/** Large enough that a row has to give its words more room. */
+@Composable
+internal fun largeText() = LocalDensity.current.fontScale >= 1.3f
+
+/** An icon inside a line of text grows with it. */
+@Composable
+internal fun textIcon(size: Dp) = size * LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+
+/** An icon at the start of text that may wrap: it stays with the first line. */
+@Composable
+private fun LineIcon(icon: Int, size: Dp, style: TextStyle, tint: Color) =
+    Box(Modifier.height(with(LocalDensity.current) { style.lineHeight.toDp() }), Alignment.Center) { Icon(painterResource(icon), null, Modifier.size(textIcon(size)), tint = tint) }
+
 @Composable
 internal fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, content: @Composable RowScope.() -> Unit) =
     androidx.compose.material3.Button(onClick, modifier, enabled, ButtonShape, colors = if (!danger) ButtonDefaults.buttonColors() else
@@ -81,10 +102,10 @@ internal fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifie
     androidx.compose.material3.FilledTonalButton(onClick, modifier, enabled, ButtonShape, contentPadding = ButtonPadding, content = content)
 
 @Composable
-internal fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
+internal fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, content: @Composable RowScope.() -> Unit) =
     androidx.compose.material3.OutlinedButton(onClick, modifier, enabled, ButtonShape,
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-            contentColor = MaterialTheme.colorScheme.onSurface),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = controlFill(),
+            contentColor = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface),
         border = BorderStroke(1.dp, controlEdge()), contentPadding = ButtonPadding, content = content)
 
 @Composable
@@ -92,12 +113,15 @@ internal fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enab
     androidx.compose.material3.TextButton(onClick, modifier, enabled, ButtonShape, colors = if (!danger) ButtonDefaults.textButtonColors() else
         ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), content = content)
 
+internal val NumberKeys = KeyboardOptions(keyboardType = KeyboardType.Number)
+internal val LinkKeys = KeyboardOptions(autoCorrectEnabled = false, capitalization = KeyboardCapitalization.None)
+
 /** The label stands above a quiet box that turns green when it is being written in. */
 @Composable
 internal fun OutlinedTextField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
     textStyle: TextStyle = MaterialTheme.typography.bodyLarge, label: (@Composable () -> Unit)? = null, placeholder: (@Composable () -> Unit)? = null,
     leadingIcon: (@Composable () -> Unit)? = null, supportingText: (@Composable () -> Unit)? = null, isError: Boolean = false,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default, singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, minLines: Int = 1) {
+    keyboardOptions: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), keyboardActions: KeyboardActions = KeyboardActions.Default, singleLine: Boolean = false, maxLines: Int = if (singleLine) 1 else Int.MAX_VALUE, minLines: Int = 1) {
     val colors = MaterialTheme.colorScheme
     val interactions = remember { MutableInteractionSource() }
     val focused by interactions.collectIsFocusedAsState()
@@ -105,11 +129,11 @@ internal fun OutlinedTextField(value: String, onValueChange: (String) -> Unit, m
     @Composable fun slot(style: TextStyle, color: Color, content: @Composable () -> Unit) =
         CompositionLocalProvider(LocalContentColor provides color) { ProvideTextStyle(style, content) }
     BasicTextField(value, onValueChange, modifier, enabled, textStyle = textStyle.copy(color = colors.onSurface.copy(alpha = if (enabled) 1f else .6f)),
-        keyboardOptions = keyboardOptions, singleLine = singleLine, maxLines = maxLines, minLines = minLines, interactionSource = interactions,
+        keyboardOptions = keyboardOptions, keyboardActions = keyboardActions, singleLine = singleLine, maxLines = maxLines, minLines = minLines, interactionSource = interactions,
         cursorBrush = SolidColor(if (isError) colors.error else colors.primary), decorationBox = { field ->
             Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (label != null) slot(MaterialTheme.typography.labelMedium, if (isError) colors.error else muted, label)
-                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(colors.surfaceContainerLowest, ButtonShape)
+                Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).background(controlFill(), ButtonShape)
                     .border(if (focused || isError) 1.5.dp else 1.dp, if (isError) colors.error else if (focused) colors.primary else controlEdge(), ButtonShape)
                     .padding(horizontal = 12.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
                     verticalAlignment = if (minLines > 1) Alignment.Top else Alignment.CenterVertically) {
@@ -274,11 +298,11 @@ internal fun Choice(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         else Modifier.selectable(on, enabled = enabled, role = Role.RadioButton, onClick = onClick)
     // The space around it keeps two lines of choices apart when large text makes each taller than its 48 dp target.
     Box(modifier.minimumInteractiveComponentSize().padding(vertical = 3.dp).clip(shape)
-        .background(if (on) colors.secondaryContainer.copy(alpha = if (enabled) 1f else .5f) else colors.surfaceContainerLowest)
+        .background(if (on) colors.secondaryContainer.copy(alpha = if (enabled) 1f else .5f) else controlFill())
         .border(if (on) 2.dp else 1.dp, if (!on) controlEdge() else if (enabled) colors.primary else colors.outline.copy(alpha = .5f), shape).then(press)
         .heightIn(min = maxOf(36.dp, height)).padding(horizontal = inset, vertical = 6.dp), contentAlignment = Alignment.Center) {
         val ink = (if (on) colors.onSecondaryContainer else colors.onSurface).copy(alpha = if (enabled) 1f else .38f)
-        if (icon != null) Icon(painterResource(icon), text, Modifier.size(18.dp), tint = ink)
+        if (icon != null) Icon(painterResource(icon), text, Modifier.size(textIcon(18.dp)), tint = ink)
         else Text(text, style = label, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -295,7 +319,7 @@ internal fun Badge(text: String, modifier: Modifier = Modifier, tone: Tone = Ton
     }
     Row(modifier.background(paper, RoundedCornerShape(7.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        if (icon != null) Icon(painterResource(icon), null, Modifier.size(13.dp), tint = ink)
+        if (icon != null) Icon(painterResource(icon), null, Modifier.size(textIcon(13.dp)), tint = ink)
         Text(text, style = MaterialTheme.typography.labelMedium, color = ink)
     }
 }
@@ -308,7 +332,7 @@ internal fun TaskCheckbox(checked: Boolean, label: String, onCheckedChange: ((Bo
     Box(modifier.size(48.dp).clip(CircleShape).toggleable(checked, enabled = strong, role = Role.Checkbox) { onCheckedChange?.invoke(it) }
         .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
         val shape = RoundedCornerShape(5.dp)
-        Box(Modifier.size(18.dp).background(if (checked) colors.primary else colors.surfaceContainerLowest, shape)
+        Box(Modifier.size(18.dp).background(if (checked) colors.primary else controlFill(), shape)
             .border(1.5.dp, if (checked) colors.primary else if (strong) colors.outline else colors.outlineVariant, shape), contentAlignment = Alignment.Center) {
             if (checked) Icon(painterResource(R.drawable.ic_check), null, Modifier.size(13.dp), tint = colors.onPrimary)
         }
@@ -325,11 +349,13 @@ internal fun NextStep(text: String, modifier: Modifier = Modifier, onClick: (() 
     Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier).clip(shape)
         .then(if (empty) Modifier.border(1.dp, controlEdge(), shape) else Modifier.background(colors.secondaryContainer))
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-        .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("next-step-box"),
-        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp).testTag("next-step-box"), verticalAlignment = Alignment.CenterVertically) {
         val ink = if (empty) colors.onSurfaceVariant else colors.onSecondaryContainer
-        Icon(painterResource(if (empty) R.drawable.ic_plus else R.drawable.ic_arrow_right), null, Modifier.size(16.dp), tint = ink)
-        Text(if (empty) stringResource(R.string.task_add_next) else text, color = ink, style = MaterialTheme.typography.bodyMedium)
+        val style = MaterialTheme.typography.bodyMedium
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            LineIcon(if (empty) R.drawable.ic_plus else R.drawable.ic_arrow_right, 16.dp, style, ink)
+            Text(if (empty) stringResource(R.string.task_add_next) else text, color = ink, style = style)
+        }
     }
 }
 
@@ -344,7 +370,7 @@ internal fun LinkChip(link: TaskLink, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
         val color = MaterialTheme.colorScheme.primary
         Icon(painterResource(when (link.kind) { TaskLink.Kind.TICKET -> R.drawable.ic_ticket; TaskLink.Kind.CHANGE -> R.drawable.ic_git_pull_request
-            else -> R.drawable.ic_external_link }), null, Modifier.size(16.dp), tint = color)
+            else -> R.drawable.ic_external_link }), null, Modifier.size(textIcon(16.dp)), tint = color)
         Text(link.label, style = MaterialTheme.typography.labelLarge, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -384,6 +410,7 @@ internal fun TaskItem(title: String, why: String, next: String, links: List<Task
     enabled: Boolean = true, done: Boolean = false, tapLabel: String? = null, leading: (@Composable () -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
     badges: (@Composable () -> Unit)? = null, onNext: (() -> Unit)? = null, actions: (@Composable () -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
+    val large = largeText()
     if (!open) Row(modifier.fillMaxWidth().padding(start = if (leading == null) 16.dp else 1.dp), verticalAlignment = Alignment.CenterVertically) {
         leading?.invoke()
         Row(Modifier.weight(1f).clickable(enabled = enabled, role = Role.Button, onClickLabel = tapLabel, onClick = onTap)
@@ -393,14 +420,20 @@ internal fun TaskItem(title: String, why: String, next: String, links: List<Task
                 Text(title, style = MaterialTheme.typography.titleSmall, color = if (done) colors.onSurfaceVariant else colors.onSurface,
                     textDecoration = if (done) TextDecoration.LineThrough else null, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 val line = next.ifEmpty { why.lineSequence().firstOrNull().orEmpty() }
-                if (line.isNotEmpty()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (next.isNotEmpty()) Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(12.dp), tint = colors.onSurfaceVariant)
+                if (line.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (next.isNotEmpty()) LineIcon(R.drawable.ic_arrow_right, 12.dp, MaterialTheme.typography.bodySmall, colors.onSurfaceVariant)
                     // Large text leaves room for a few words only, so the next step may then take a second line.
                     Text(line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, overflow = TextOverflow.Ellipsis,
-                        maxLines = if (next.isNotEmpty() && LocalDensity.current.fontScale >= 1.3f) 2 else 1)
+                        maxLines = if (next.isNotEmpty() && large) 2 else 1)
                 }
+                // Beside large text there is no room for both, so what stood at the end of the row goes under its words.
+                if (large && trailing != null) FlowRow(Modifier.layout { measurable, constraints ->
+                    val placeable = measurable.measure(constraints)
+                    val gap = if (placeable.height == 0) 0 else 4.dp.roundToPx()
+                    layout(placeable.width, placeable.height + gap) { placeable.place(0, gap) }
+                }, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) { trailing() }
             }
-            trailing?.invoke()
+            if (!large) trailing?.invoke()
         }
     } else BunCard(modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("open-task")) {
         Row(Modifier.fillMaxWidth().padding(start = if (leading == null) 16.dp else 1.dp, top = 4.dp)) {
@@ -408,15 +441,15 @@ internal fun TaskItem(title: String, why: String, next: String, links: List<Task
             Row(Modifier.weight(1f).clickable(enabled = enabled, role = Role.Button, onClickLabel = tapLabel, onClick = onTap).heightIn(min = 48.dp)
                 .testTag("queue-details").padding(top = 13.dp, bottom = 13.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium)
+                    Text(title, style = MaterialTheme.typography.titleMedium, color = if (done) colors.onSurfaceVariant else colors.onSurface, textDecoration = if (done) TextDecoration.LineThrough else null)
                     badges?.invoke()
                 }
                 Icon(painterResource(R.drawable.ic_chevron_right), null, Modifier.padding(top = 2.dp).size(18.dp), tint = colors.onSurfaceVariant)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             // Under the title, past the checkbox. The step below it is a box and keeps the card's edge.
-            if (why.isNotEmpty()) Text(why, Modifier.padding(start = if (leading == null) 0.dp else 33.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            if (why.isNotEmpty()) Text(why, Modifier.padding(start = if (leading == null) 0.dp else 33.dp, bottom = 4.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
             NextStep(next, onClick = onNext)
             if (links.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 links.take(4).forEach { LinkChip(it) }
@@ -431,7 +464,7 @@ internal fun TaskItem(title: String, why: String, next: String, links: List<Task
 internal fun AddRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int = R.drawable.ic_plus) {
     Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(painterResource(icon), null, Modifier.size(textIcon(18.dp)), tint = MaterialTheme.colorScheme.primary)
         Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

@@ -47,7 +47,7 @@ class NextStepUiTest {
     private lateinit var ids: List<String>
     private var opened by mutableStateOf<OpenTask?>(null)
 
-    private data class Item(val title: String, val brief: String = "", val due: LocalDate? = null, val time: String? = null, val moves: Int = 0, val urgent: Boolean = false)
+    private data class Item(val title: String, val brief: String = "", val due: LocalDate? = null, val time: String? = null, val moves: Int = 0, val urgent: Boolean = false, val repeats: Boolean = false)
     private fun items(fi: Boolean) = if (fi) listOf(
         Item("Uusi testiympäristön varmenne", "Varmenne vanhenee perjantaina, ja kirjautuminen lakkaa toimimasta kaikilta.\n\n→ Avaa pyyntö ja liitä uusi avain\n\nhttps://dev.azure.com/acme/web/_workitems/edit/4127\n\nhttps://github.com/acme/site/pull/88", today, "14:00", urgent = true),
         Item("Varaa pyörän huolto", "Vaihteet hyppivät ja talvirenkaat puuttuvat.\n\n→ Soita huoltoon ennen viittä", today.minusDays(2), moves = 3),
@@ -78,6 +78,8 @@ class NextStepUiTest {
                 .put("dueVersion", JSONObject().put("fieldVersion", "1").put("humanVersion", "1")).put("snoozeVersion", "1")
                 .put("due", item.due?.let { SharedTaskDetails.normalize(JSONObject().put("kind", if (item.time == null) "DATE_ONLY" else "DATE_TIME")
                     .put("localDate", it.toString()).put("localTime", item.time ?: JSONObject.NULL).put("zoneId", zone.id)) } ?: JSONObject.NULL)
+                .apply { if (item.repeats) put("repeat", JSONObject().put("id", UUID.randomUUID().toString()).put("active", true).put("version", "1").put("title", item.title)
+                    .put("rule", JSONObject().put("frequency", "DAILY").put("zoneId", zone.id))) }
         }
         ids = tasks.map { it.getString("id") }
         repository = SharedRepository(data.database, data.lease, state.scope, data.registrationId!!)
@@ -209,6 +211,13 @@ class NextStepUiTest {
         compose.onNodeWithTag("quick-keep").assertExists()
         compose.onNodeWithTag("title").performTextReplacement("Plan tomorrow")
         compose.onNodeWithTag("quick-keep").performScrollTo().performClick()
+        // Leaving the draft and coming back does not ask again.
+        compose.onNodeWithTag("back").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("capture").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("quick-keep").assertDoesNotExist()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().assertIsNotSelected()
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(5_000) { created().size == 2 }
         assertEquals("Plan tomorrow", created()[1].title)
@@ -337,6 +346,87 @@ class NextStepUiTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(5_000) { task(1).getString("lifecycle") == "OPEN" }
+    }
+
+    @Test fun aTaskFinishedOnItsPageReturnsToTheList() {
+        fixture()
+        open(2)
+        compose.onNodeWithTag("task-complete").performClick()
+        compose.waitUntil(5_000) { task(2).getString("lifecycle") == "COMPLETED" }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-detail-content").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("queue").assertIsDisplayed()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-row-${ids[2]}").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Undo").performClick()
+        compose.waitUntil(5_000) { task(2).getString("lifecycle") == "OPEN" }
+    }
+
+    @Test fun aQuickSecondTapDoesNotFinishTheNextTask() {
+        fixture()
+        compose.onNodeWithTag("queue").performScrollToNode(hasTestTag("queue-row-${ids[2]}"))
+        val box = hasAnyAncestor(hasTestTag("queue-row-${ids[2]}")) and isToggleable()
+        val place = compose.onNode(box).fetchSemanticsNode().boundsInRoot.center
+        val spot = place - compose.onNodeWithTag("queue").fetchSemanticsNode().boundsInRoot.topLeft
+        compose.onNodeWithTag("queue").performTouchInput { click(spot); advanceEventTime(120); click(spot) }
+        compose.waitUntil(5_000) { task(2).getString("lifecycle") == "COMPLETED" }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-row-${ids[2]}").fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, intents().size)
+    }
+
+    @Test fun aSavedTaskSaysWhichGroupItIsInAndIsBroughtIntoView() {
+        fixture()
+        compose.onNodeWithTag("capture").performClick()
+        compose.onNodeWithTag("title").performTextInput("Water the plants")
+        compose.onNodeWithTag("title").performImeAction()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Saved under No date.").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Water the plants").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Water the plants").assertIsDisplayed()
+    }
+
+    @Test fun hidingSaysThatItIsForTheWholeFamily() {
+        fixture()
+        open(1)
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithText("Hide for everyone").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("free to take", substring = true).assertDoesNotExist()
+    }
+
+    @Test fun theDayATaskAlreadyHasDoesNothing() {
+        fixture()
+        open(2)
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(5_000) { intents().size == 1 }
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().assertIsSelected().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("when-sheet").assertIsDisplayed()
+        assertEquals(1, intents().size)
+    }
+
+    @Test fun deletingATaskThatRepeatsSaysThatTheRepeatEnds() {
+        fixture(items = items(false).take(2) + Item("Take out the bins", repeats = true))
+        open(2)
+        compose.onNodeWithTag("task-menu").performClick()
+        compose.onNodeWithTag("task-delete").performClick()
+        compose.onNodeWithText("The repeat stops too.", substring = true).assertIsDisplayed()
+        assertTrue(intents().isEmpty())
+        compose.onNodeWithTag("task-confirm-delete").performClick()
+        compose.waitUntil(5_000) { intents().singleOrNull()?.kind == "DeleteTask" }
+    }
+
+    @Test fun hiddenTasksSayWhenTheyComeBack() {
+        fixture()
+        open(1)
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithTag("snooze-tomorrow").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !task(1).isNull("snoozedUntil") }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("back").performClick()
+        compose.onNodeWithTag("queue-filter").performClick()
+        compose.onNodeWithTag("task-snoozed-view").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-hidden-until", useUnmergedTree = true).fetchSemanticsNodes().size == 1 }
+        screenshot("next-en-light-9-hidden")
     }
 
     @Test fun hidingATaskCountsAsAMoveUntilItIsUndone() {

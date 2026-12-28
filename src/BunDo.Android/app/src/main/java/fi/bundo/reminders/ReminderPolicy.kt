@@ -27,6 +27,8 @@ data class ReminderTask(
     val moves: Int = 0,
     /** The first open step of a checklist, for one that has no next step of its own. */
     val step: String = "",
+    /** Others see the task too, so hiding it is not a choice for one phone. */
+    val family: Boolean = false,
 )
 
 /** After this many postponements the app stops offering another delay first and asks for a decision. */

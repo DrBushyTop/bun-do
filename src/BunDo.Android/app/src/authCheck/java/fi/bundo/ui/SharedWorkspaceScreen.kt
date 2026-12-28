@@ -18,6 +18,7 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -37,6 +38,7 @@ import fi.bundo.BunDoApplication
 import fi.bundo.R
 import fi.bundo.data.*
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -73,6 +75,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     val membership = current?.membership?.let(::JSONObject)
     var feedback by remember { mutableStateOf<HouseholdFeedback?>(null) }
     var completionTurn by rememberSaveable { mutableLongStateOf(0L) }
+    // A page opened from a list, or from the news, leaves that list where it was.
+    val places = rememberSaveableStateHolder()
     var destinations by rememberSaveable(selected.scope) { mutableStateOf(listOf("queue")) }
     val destination = destinations.last()
     fun navigate(next: String) {
@@ -181,10 +185,14 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var showProblems by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    // Most actions take a moment too short to see, so the page greys out only for one that takes longer.
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) { if (busy) { delay(500); slow = true } else slow = false }
     // What the last failed action was about, so that only the place it was started from says so.
     var failed by remember { mutableStateOf<String?>(null) }
     var openPage by remember { mutableStateOf<String?>(null) }
     var reapply by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var discarding by remember { mutableStateOf<String?>(null) }
     fun run(about: String = "", action: suspend () -> Unit) {
         if (busy) return
         busy = true
@@ -196,6 +204,10 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             finally { busy = false }
         }
     }
+    /** For a tap whose result is already on the screen, so it must wait for the one before it instead of being lost. */
+    fun runNext(action: () -> Unit) { scope.launch { snapshotFlow { busy }.first { !it }; action() } }
+    var finished by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var added by remember(selected.scope) { mutableStateOf<String?>(null) }
     var audienceMenu by remember { mutableStateOf(false) }
     var visibilityPreview by remember(selected.scope) { mutableStateOf<VisibilityPreview?>(null) }
     var visibilityError by remember(selected.scope) { mutableStateOf<String?>(null) }
@@ -242,17 +254,21 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         if (selected.personal && next != "queue") {
             val home = households.firstOrNull()
             if (home == null) onAccount() else { resumeDestination = next; switchAudience(home, false) }
-        } else navigate(next)
+        } else {
+            // Choosing a tab starts it from the top. Coming back to it does not.
+            if (next != destination) places.removeState(next)
+            navigate(next)
+        }
     }
     @Composable fun Audience(editing: Boolean = false) {
         Box {
-            TextButton(onClick = { audienceMenu = true }, enabled = !busy && !state.working && !reordering,
+            TextButton(onClick = { if (!busy && !state.working) audienceMenu = true }, enabled = !slow && !reordering,
                 modifier = Modifier.widthIn(max = if (editing) 200.dp else Dp.Unspecified).testTag("task-audience")) {
                 androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(if (selected.personal) R.drawable.ic_lock else R.drawable.ic_users), null,
                     Modifier.padding(end = 6.dp).size(16.dp))
                 Text(if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name,
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                androidx.compose.material3.Icon(lineIcon(R.drawable.ic_chevron_down), null)
+                androidx.compose.material3.Icon(lineIcon(R.drawable.ic_chevron_down), null, Modifier.size(16.dp))
             }
             DropdownMenu(audienceMenu, { audienceMenu = false }) {
                 if (!editing) MenuChoice(stringResource(R.string.shared_local), false, "shared-local") {
@@ -273,6 +289,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
 
     fun act(action: SharedTaskAction) {
         val taskId = JSONObject(action.displayed).getString("id")
+        val freed = action.kind == "SetSnooze" && JSONObject(action.displayed).let { listOf(it) + SharedChecklistActions.childIds(it).mapNotNull(byId::get) }
+            .any { taskClaimant(it, membership) != null }
         run("task:$taskId") {
             val sequence = repository.act(action.kind, action.displayed, action.confirmedClaimant, action.after, action.before, action.until, expectedOrder = action.expectedOrder)
             SharedSyncWorker.request(context, data)
@@ -290,10 +308,17 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
             feedback = null
             if (action.kind == "CompleteTask") feedback = HouseholdFeedback(++completionTurn, "complete")
+            // The page shows that the task is finished, and then there is nothing left to do on it.
+            if (action.kind in listOf("CompleteTask", "CancelTask") && openPage == taskId) {
+                delay(250)
+                finished = taskId to JSONObject(action.displayed).nullableString("parentId")
+            }
             if (message != null) scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
+                // Whoever had the task, or a step of it, no longer has it. That does not come back, so this is not called undoing.
+                val undoName = if (freed) resources.getString(R.string.when_show_now) else undoLabel
                 val undo = action.kind in listOf("CompleteTask", "CancelTask", "SetSnooze")
-                if (snackbar.showSnackbar(message, if (undo) undoLabel else null, withDismissAction = true,
+                if (snackbar.showSnackbar(message, if (undo) undoName else null, withDismissAction = true,
                         duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
                     snapshotFlow { busy }.first { !it }
                     run("task:$taskId") {
@@ -333,6 +358,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             checklistDraft = null
             dictatingSteps = false
             reapply = null
+            discarding = null
         }
     }
     DisposableEffect(owner, data.lease.generation, selected.scope) {
@@ -347,11 +373,12 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     }
     CompositionLocalProvider(LocalAdventureArtwork provides artworkLoader) {
     InboxApp(state, model, appearance, onAppearance, voice = data.voice, voiceTarget = VoiceTarget(selected.scope), onAccount = onAccount, onWelcome = onWelcome, onReminders = onReminders, onRecovery = onRecovery, queueTitle = if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name, queuePrivate = selected.personal, captureAudience = { Audience(true) }, onHomeBack = ::back,
-        nextStep = { task -> byId[task.id]?.let { sharedNextStep(it, byId) } ?: TaskBrief.parse(task.description).next },
+        nextStep = { task -> byId[task.id].let { if (it == null) TaskBrief.parse(task.description).next else sharedNextStep(it, byId) } },
+        finishedTask = finished, onFinishedShown = { finished = null },
         openTask = openTask?.id?.takeIf { openTask.scope == selected.scope }, onTaskOpened = { if (openTask?.move == true) openWhen(openTask.id); onTaskOpened() },
         queueNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination) { selectDestination(it) } },
         queueSideNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination, rail = true) { selectDestination(it) } },
-        queueContent = if (destination != "queue") ({ onOpen ->
+        queueContent = if (destination != "queue") ({ onOpen -> places.SaveableStateProvider(destination) {
             val progress = current?.progress?.takeIf { current?.blocked == null && recovery == null }
             if (destination == "lists") SharedListsScreen(repository, current, byId,
                 current != null && current?.blocked == null && recovery == null && !busy,
@@ -383,14 +410,21 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             else SharedProgressScreen(progress, destination == "activity", byId, membership,
                 { journey(false) }, onOpen, { navigate("journey") }, { navigate("adventure") }, { navigate("queue") }, refreshing = journeyBusy, failed = journeyFailed, allowed = current != null && current?.blocked == null && recovery == null,
                 unavailable = if (current?.blocked != null) R.string.shared_access_lost else if (recovery != null) R.string.shared_rebuilding else null)
-        }) else null,
+        } }) else null,
         canEdit = current?.blocked == null, queueTasks = queueRows,
         canEditTask = { id -> byId[id]?.isNull("deletion") == true },
         snackbarHost = { HouseholdSnackbar(snackbar, feedback) },
         onTaskSaved = { id, created -> if (created) run {
             feedback = HouseholdFeedback(System.nanoTime(), "file")
             snackbar.currentSnackbarData?.dismiss()
-            val message = resources.getString(if (repository.placement(id) == "EXPEDITED") R.string.detail_saved_priority else R.string.detail_saved)
+            val task = repository.taskStates.first().find { it.getString("id") == id }
+            val inView = destination == "queue" && !dueOnly && !deleted && !history && !snoozed
+            val message = if (task == null || !inView) resources.getString(R.string.detail_saved) else {
+                added = id
+                val today = java.time.LocalDate.now(java.time.ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"))
+                resources.getString(R.string.detail_saved_under, resources.getString(
+                    TaskGroup.of(task.optJSONObject("due")?.let { dueDate(it, today) }, task.optBoolean("urgent"), id in dueIds, today).title))
+            }
             scope.launch {
                 if (snackbar.showSnackbar(message, undoLabel, withDismissAction = true,
                         duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
@@ -407,7 +441,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 openPage = id
                 onDispose { if (openPage == id) openPage = null; if (failed == "task:$id") failed = null }
             }
-            val ready = !busy && current?.blocked == null && recovery == null
+            val ready = !slow && current?.blocked == null && recovery == null
             if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id }, ::act,
                 offerSplit = (moves[id] ?: 0) < fi.bundo.reminders.DECISION_MOVES)
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
@@ -437,8 +471,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
         } },
         queueList = { onOpen, onEdit, settings -> SharedQueue(queueRows, taskStates, membership,
-            !busy && current?.blocked == null && recovery == null, onOpen, ::act,
-            onReorder = { reordering = it },
+            !slow && current?.blocked == null && recovery == null, onOpen, { action -> if (action.kind == "CompleteTask") runNext { act(action) } else act(action) },
+            onReorder = { reordering = it }, reveal = added, onRevealed = { added = null },
             onFullQueue = { history = false; deleted = false; snoozed = false; dueOnly = false },
             audience = { Audience() },
             personal = selected.personal,
@@ -493,15 +527,11 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         val id = task.getString("id")
         val shown = SharedTaskDetails.values(task, current ?: selected).toString()
         SharedWhenSheet(task, shown, membership,
-            !busy && recovery == null, onDetails = { details, chosen ->
-                // Moving a task is one tap. A first day leaves the sheet open, where a time can still be added to it.
-                val day = JSONObject(details).optJSONObject("due")
-                val moved = chosen && day != null && !task.isNull("due")
-                if (moved) whenId = null
-                run("task:$id") {
+            !slow && recovery == null, onDetails = { details, moved -> runNext { run("task:$id") {
+                    val day = JSONObject(details).optJSONObject("due")
                     repository.changeDue(id, shown, details)
                     SharedSyncWorker.request(context, data)
-                    if (moved && day.toString() != JSONObject(shown).getJSONObject("due").toString()) scope.launch {
+                    if (moved && day != null && day.toString() != JSONObject(shown).getJSONObject("due").toString()) scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
                         feedback = null
                         if (snackbar.showSnackbar(resources.getString(R.string.when_moved, movedTo(resources, day)), undoLabel, withDismissAction = true,
@@ -513,9 +543,10 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                             }
                         }
                     }
-                }
-            }, onAction = { whenId = null; act(it) }, onRepeat = { displayed, blueprint -> changeRepeat(displayed, blueprint) { whenId = null } },
-            failed = failed == "task:$id", repeatFailed = failed == "repeat:$id", onDismiss = { whenId = null; failed = null })
+                } }
+            }, onAction = { runNext { act(it) } }, onRepeat = { displayed, blueprint, saved -> changeRepeat(displayed, blueprint, onSaved = saved) },
+            claimedSteps = SharedChecklistActions.childIds(task).mapNotNull(byId::get).any { taskClaimant(it, membership) != null },
+            failed = failed == "task:$id", repeatFailed = failed == "repeat:$id", onClosed = { whenId = null }, onDismiss = { whenId = null; failed = null })
     }
     if (pendingVisibility.isNotEmpty()) BunDialog(stringResource(R.string.visibility_pending_title), { pendingVisibility = emptyList() }, closable = !busy, enabled = !busy,
         close = R.string.close, action = stringResource(R.string.household_refresh), onAction = { run("visibility") {
@@ -622,7 +653,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     }
     val recoveryFailed: (@Composable () -> Unit)? = if (failed != "recovery") null else ({
         Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error) })
-    if (showProblems && reapply == null) BunDialog(stringResource(R.string.shared_review, problems.size), { showProblems = false; failed = null }, closable = !busy, status = recoveryFailed) {
+    if (showProblems && reapply == null && discarding == null) BunDialog(stringResource(R.string.shared_review, problems.size), { showProblems = false; failed = null }, closable = !busy, status = recoveryFailed) {
         Text(stringResource(R.string.shared_recovery_explanation))
         problems.forEachIndexed { index, intent ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -671,9 +702,14 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 val canCopy = !busy && current?.blocked == null && terminal
                 if (copies && !mine) Button(copy, wide, canCopy) { Text(stringResource(R.string.shared_copy_new)) }
                 else if (copies) OutlinedButton(copy, wide, canCopy) { Text(stringResource(R.string.shared_copy_new)) }
-                if (terminal) OutlinedButton({ run("recovery") { repository.dismiss(intent.sequence) } }, wide, !busy) { Text(stringResource(R.string.shared_dismiss)) }
+                if (terminal) OutlinedButton({ discarding = intent.sequence }, wide.testTag("recovery-discard"), !busy, danger = true) { Text(stringResource(R.string.shared_dismiss)) }
             }
         }
+    }
+    discarding?.let { sequence ->
+        BunDialog(stringResource(R.string.shared_dismiss), { discarding = null; failed = null }, closable = !busy, enabled = !busy, status = recoveryFailed, danger = true,
+            action = stringResource(R.string.shared_dismiss_confirm), actionTag = "recovery-confirm-discard",
+            onAction = { run("recovery") { repository.dismiss(sequence); discarding = null } }) { Text(stringResource(R.string.voice_discard_confirm)) }
     }
     reapply?.let { confirmation ->
         BunDialog(stringResource(R.string.shared_reapply), { reapply = null; failed = null }, closable = !busy, enabled = !busy, status = recoveryFailed,

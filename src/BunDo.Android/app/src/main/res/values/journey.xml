@@ -7,7 +7,7 @@
         <item quantity="other">%1$d / %2$d tehtävää kohti seuraavaa pysäkkiä</item>
     </plurals>
     <string name="journey_explanation">Jokainen uusi valmis tehtävä lasketaan kerran, myös seikkailujen ulkopuolelta. Tehtävän avaaminen uudelleen ei vie matkaa taaksepäin.</string>
-    <string name="journey_resting">Bun on päässyt polun päähän ja voi levätä täällä. Perheenne valmistumiset lasketaan edelleen.</string>
+    <string name="journey_resting">Bun pääsi polun päähän. Perheen valmiit tehtävät lasketaan yhä mukaan.</string>
     <string name="journey_history">Kuljetut polut</string>
     <string name="journey_route_dojo">Dojolta puutarhaan</string>
     <string name="journey_route_other">Toinen polku</string>

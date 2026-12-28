@@ -5,7 +5,7 @@
     <string name="guided_pending">Hyväksytyt tehtävät lisätään perheen listalle. Seikkailu alkaa vasta, kun ne ovat tallentuneet.</string>
     <string name="guided_other_device">Jatka laitteella, jolla hyväksyit suunnitelman, tai lopeta tämä yritys alta.</string>
     <string name="guided_cancel">Lopeta tämä yritys</string>
-    <string name="guided_cancel_hint">Keskeyttää aloituksen koko perheeltä. Jo lisätyt ja lähetystä odottavat tehtävät jäävät listalle.</string>
+    <string name="guided_cancel_hint">Seikkailu ei ala. Jo lisätyt ja lähetystä odottavat tehtävät jäävät perheen listalle.</string>
     <string name="guided_review_hint">Vain valitsemasi uudet tehtävät lisätään. Nykyiset tehtävät eivät muutu.</string>
     <string name="guided_name">Seikkailun nimi</string>
     <string name="guided_new_task">Uusi tehtävä</string>
@@ -19,7 +19,7 @@
     <string name="guided_time">Aikaraja</string>
     <string name="guided_preview_hint">Tehtävät lisätään listalle vasta, kun hyväksyt suunnitelman.</string>
     <string name="guided_plan">Esikatsele suunnitelma</string>
-    <string name="guided_ended">Aloitus on keskeytetty. Jo lisätyt ja lähetystä odottavat tehtävät jäävät listalle.</string>
+    <string name="guided_ended">Seikkailun aloitus peruttiin. Jo lisätyt ja lähetystä odottavat tehtävät jäävät perheen listalle.</string>
     <string name="guided_acknowledge">Selvä</string>
     <string name="guided_difficulty">Arvioitu vaikeus</string>
     <string name="guided_stars">Arvioitu vaikeus tähdin: %1$d / 3</string>

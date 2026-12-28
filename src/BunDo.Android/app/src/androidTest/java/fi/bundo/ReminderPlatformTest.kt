@@ -41,7 +41,7 @@ class ReminderPlatformTest {
             val candidates = ReminderPolicy.candidates((1..1000).map {
                 ReminderTask("household", "$it", "Private household title $it " + "x".repeat(200), now, "1",
                     description = "Private household reason\n→ Ring them\nhttps://github.com/acme/site/pull/88",
-                    completable = true, moves = if (it % 2 == 0) 3 else 0)
+                    completable = true, moves = if (it % 2 == 0) 3 else 0, family = it % 4 == 1)
             }, "me", true, 1)
             assertTrue(sink.permitted())
             assertEquals(8, sink.post(candidates, candidates.size, silent = false)!!.size)
@@ -58,6 +58,8 @@ class ReminderPlatformTest {
                 assertFalse(notification.publicVersion.extras.toString().contains("Private household"))
                 assertNotEquals(0, notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
                 assertEquals(3, notification.actions.size)
+                // Hiding a family's task would hide it from everyone, so that reminder offers to move it instead.
+                assertFalse(notification.actions.any { it.title == context.getString(R.string.reminders_hour) } && notification.extras.getCharSequence(Notification.EXTRA_TITLE)!!.split(" ")[3].toInt() % 4 == 1)
                 assertNotNull(notification.deleteIntent) // How the app learns that a reminder was swiped away.
                 if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(notification.actions.first().isAuthenticationRequired)
             }

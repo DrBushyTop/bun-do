@@ -106,13 +106,15 @@ private fun quickDays(today: LocalDate) = listOf("due-today" to today, "due-tomo
 /** The heading over [DayChips]. A day the chips cannot name is written here, and the date can be taken away. */
 @Composable
 internal fun DayHeading(title: Int, date: LocalDate?, today: LocalDate, enabled: Boolean, onClear: (() -> Unit)?, clearTag: String = "due-clear") {
-    Row(Modifier.fillMaxWidth().heightIn(min = 32.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SectionLabel(stringResource(title))
-        Text(if (date != null && quickDays(today).none { it.second == date }) dateText(date, today) else "", Modifier.weight(1f).testTag("due-other"),
+    val fade = Modifier.alpha(if (enabled) 1f else .38f)
+    // As close to its choices as any other label is to its field. The height stays the same when the date can be cleared.
+    Row(Modifier.fillMaxWidth().heightIn(min = 26.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(stringResource(title), fade.padding(bottom = 4.dp))
+        Text(if (date != null && quickDays(today).none { it.second == date }) dateText(date, today) else "", fade.weight(1f).padding(bottom = 3.dp).testTag("due-other"),
             style = MaterialTheme.typography.labelLarge)
         // Drawn low so the heading stays by its choices. Touches still reach 48 dp.
         if (date != null && onClear != null) Text(stringResource(R.string.when_clear), Modifier.offset(x = 10.dp).clip(RoundedCornerShape(10.dp)).clickable(enabled, role = Role.Button, onClick = onClear)
-            .padding(horizontal = 10.dp, vertical = 6.dp).testTag(clearTag),
+            .padding(horizontal = 10.dp, vertical = 3.dp).testTag(clearTag),
             style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary.copy(alpha = if (enabled) 1f else .38f))
     }
 }
@@ -131,7 +133,7 @@ internal fun TaskDateFields(title: Int, details: String, enabled: Boolean, read:
     val date = due?.getString("localDate")?.let(LocalDate::parse)
     val time = due?.optString("localTime")?.takeIf { it != "null" && it.isNotBlank() }?.let(LocalTime::parse)
     val chooseTime = rememberTimeChooser { onChange(withDue(details, date, it), false) }
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column {
         DayHeading(title, date, today, enabled, if (read) null else ({ onChange(withDue(details, null, null), false) }))
         DayChips(date, today, enabled) { onChange(withDue(details, it, time), true) }
         if (date != null) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {

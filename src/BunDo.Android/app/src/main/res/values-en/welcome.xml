@@ -20,7 +20,7 @@
     <string name="welcome_start">Go to our tasks</string>
     <string name="welcome_invite">Invite someone</string>
     <string name="welcome_wait_title">Waiting for approval</string>
-    <string name="welcome_wait_body">Compare the code below with the person who invited you. Ask them to approve your request.</string>
+    <string name="welcome_wait_body">Tell the person who invited you this code. Ask them to approve only if the codes match.</string>
     <string name="welcome_wait_hint">Your family\'s tasks will appear after approval. You can leave this screen and come back from Settings.</string>
     <string name="welcome_invitation_title">Your invitation</string>
     <string name="welcome_invitation_unavailable">This invitation is no longer waiting for approval. Ask your family for a new link.</string>
@@ -29,5 +29,5 @@
     <string name="welcome_approval">Let %1$s in?</string>
     <string name="welcome_later">Back to my tasks</string>
     <string name="welcome_setup">Family setup</string>
-    <string name="welcome_save_failed">Setup could not be saved on this phone. Free some space, then try again.</string>
+    <string name="welcome_save_failed">Setup couldn\'t be saved on this phone. Free some space, then try again.</string>
 </resources>

@@ -5,10 +5,10 @@
     <string name="continue_action">Jatka</string>
     <string name="details_expanded">Laajennettu</string>
     <string name="details_collapsed">Suljettu</string>
-    <string name="this_app">Sovelluksen asetukset</string>
+    <string name="this_app">Tämä sovellus</string>
     <string name="voice_offline_setup">Puhe ilman verkkoyhteyttä</string>
     <string name="voice_not_downloaded">Ei ladattu</string>
-    <string name="voice_audio_short">Kun asetus on pois, ääni poistetaan tekstiksi muuntamisen tai epäonnistumisen jälkeen.</string>
+    <string name="voice_audio_short">Kun tämä on pois, äänitys poistetaan heti puheentunnistuksen jälkeen, myös jos tunnistus epäonnistuu.</string>
     <string name="voice_privacy_details">Tietosuoja ja tallennustila</string>
     <string name="account_switch">Vaihda tiliä</string>
     <string name="account_sign_out_warning">Tiedot säilyvät tällä laitteella. Saat ne käyttöön kirjautumalla samalle tilille. Jos tarvitset kopion, tallenna tekstit palautustiedostoon ja vie äänitykset erikseen.</string>

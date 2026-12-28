@@ -114,7 +114,10 @@ class SharedRecoveryUiTest {
         compose.onNode(current).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.shared_reapply)).performScrollTo().assertIsDisplayed()
         screenshot("recovery-conflict-light.png")
-        compose.onNodeWithText(text(R.string.shared_dismiss)).performScrollTo().performClick()
+        compose.onNodeWithTag("recovery-discard").performScrollTo().performClick()
+        // The text would be gone for good, so it asks first.
+        assertEquals("REJECTED", runBlocking { data.database.shared().intents(state.scope).single().status })
+        compose.onNodeWithTag("recovery-confirm-discard").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).single().status == "DISMISSED" } }
         assertEquals("Siivoa varaston alahylly", runBlocking { data.database.shared().intents(state.scope).single().title })
     }

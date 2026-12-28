@@ -116,7 +116,8 @@ internal class AndroidReminders(private val context: Context, private val data: 
             builder.addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.reminders_pick_day), open(candidate, true)).build())
             if (task.completable) builder.addAction(action(R.string.task_cancel, candidate, ReminderActionWorker.NOT_NEEDED))
         } else {
-            builder.addAction(action(R.string.reminders_hour, candidate, ReminderActionWorker.LATER))
+            if (task.family) builder.addAction(NotificationCompat.Action.Builder(0, context.getString(R.string.task_move_when), open(candidate, true)).build())
+            else builder.addAction(action(R.string.reminders_hour, candidate, ReminderActionWorker.LATER))
             TaskBrief.linksIn(task.description).firstOrNull()?.let { link ->
                 val view = PendingIntent.getActivity(context, id(candidate.key),
                     Intent(Intent.ACTION_VIEW, link.url.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),

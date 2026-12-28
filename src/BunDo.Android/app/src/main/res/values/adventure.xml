@@ -11,8 +11,8 @@
     <string name="adventure_complete">Seikkailu valmis</string>
     <string name="adventure_failed">Yhteys ei onnistunut tai seikkailu muuttui. Tarkista tilanne ja yritä uudelleen.</string>
     <string name="adventure_unavailable">Yhdistä verkkoon nähdäksesi perheen seikkailun.</string>
-    <string name="adventure_empty">Suunnittele pieni seikkailu tai lisää tehtäviä Bunin avuksi.</string>
-    <string name="adventure_generating">Bun etsii tehtäville yhteistä suuntaa. Päivitä hetken kuluttua.</string>
+    <string name="adventure_empty">Bun tarvitsee ehdotuksiin vähintään kolme sopivaa päätehtävää.</string>
+    <string name="adventure_generating">Bun etsii yhteen sopivia tehtäviä…</string>
     <string name="adventure_generation_failed">Uusia ehdotuksia ei nyt saatu. Voit yrittää uudelleen verkossa.</string>
     <string name="adventure_expired">Nämä ehdotukset ovat vanhentuneet. Päivitä verkossa saadaksesi uudet.</string>
     <string name="adventure_retry">Yritä uudelleen</string>

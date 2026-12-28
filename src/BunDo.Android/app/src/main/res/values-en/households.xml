@@ -46,7 +46,7 @@
     <string name="household_access_lost">You no longer have access to this family list. Your own drafts are still safe.</string>
     <string name="household_changed">Someone changed the family’s details. Refresh and try again.</string>
     <string name="household_sign_in_required">Return to Account and refresh your sign-in before continuing.</string>
-    <string name="household_unavailable">Could not connect. Check your connection and try again.</string>
+    <string name="household_unavailable">Couldn\'t connect. Check your connection and try again.</string>
     <string name="household_your_name">Your name</string>
     <string name="household_storage_full">The family list is full. You can still cancel invitations, remove members or delete the list.</string>
 </resources>

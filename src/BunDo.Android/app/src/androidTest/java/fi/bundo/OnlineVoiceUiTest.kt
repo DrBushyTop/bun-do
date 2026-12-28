@@ -117,7 +117,7 @@ class OnlineVoiceUiTest {
         val db = InboxDatabase.open(context, name)
         val store = RecordingStore(db, File(root, "audio"))
         val installer = ModelInstaller(File(root, "models"), loadSpeechManifest(context))
-        var typed = false
+        var typed = false; var historyOpened: Boolean? = null
         lateinit var controller: VoiceController
         try {
             compose.runOnUiThread { controller = VoiceController(context, store, installer,
@@ -136,15 +136,15 @@ class OnlineVoiceUiTest {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides context,
                     LocalContext provides translated, LocalResources provides translated.resources, LocalConfiguration provides config,
                     LocalDensity provides Density(context.resources.displayMetrics.density, scale)) {
-                    BunDoTheme("light") { VoiceSheet(controller, {}, { typed = true }, {}, onSettings = {}) }
+                    BunDoTheme("light") { VoiceSheet(controller, {}, { typed = true }, {}, onSettings = { historyOpened = it }) }
                 }
             } }
             compose.onNodeWithTag("record").assertExists().assertIsEnabled()
             if (failure) {
                 compose.onAllNodesWithText(translated.getString(R.string.voice_online_failed), substring = true)[0].assertExists()
-                // This recording was kept, so the error also says where it is.
-                compose.onNodeWithText(translated.getString(R.string.voice_failed_kept), substring = true).assertExists()
-                compose.onNodeWithTag("voice-settings-link").assertExists()
+                // This recording was kept, so the button leads to it.
+                compose.onNodeWithTag("voice-settings-link").assertTextEquals(translated.getString(R.string.voice_history)).performClick()
+                assertEquals(true, historyOpened)
             } else {
                 compose.onNodeWithTag("install-model").assertDoesNotExist()
             }

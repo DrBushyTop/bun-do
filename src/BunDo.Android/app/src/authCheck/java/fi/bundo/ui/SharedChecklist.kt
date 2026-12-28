@@ -53,18 +53,22 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
                 val dropped = child.optString("lifecycle", "OPEN") == "CANCELLED"
                 val claimant = taskClaimant(child, membership)?.takeIf { !completed && !dropped }
                 Row(Modifier.fillMaxWidth().offset(x = (-15).dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    TaskCheckbox(completed, child.getString("title"), { checked ->
+                    if (dropped) Box(Modifier.size(48.dp).testTag("checklist-dropped-$id"), contentAlignment = androidx.compose.ui.Alignment.Center) {
+                        Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_circle_x), stringResource(R.string.visibility_cancelled), Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    } else TaskCheckbox(completed, child.getString("title"), { checked ->
                         val other = child.nullableString("claimantId")?.takeIf { it != membership?.optString("me") }
                         val action = SharedTaskAction(if (checked) "CompleteTask" else "ReopenTask", child.toString(), other)
                         if (checked && other != null) confirmation = action else onAction(action)
-                    }, Modifier.testTag("checklist-check-$id"), enabled = enabled && task.isNull("deletion") && !dropped &&
+                    }, Modifier.testTag("checklist-check-$id"), enabled = enabled && task.isNull("deletion") &&
                         !SharedChecklistActions.snoozed(child, tasks))
                     Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(id) }.padding(vertical = 6.dp),
                         verticalArrangement = Arrangement.Center) {
                         Text(child.getString("title"), style = MaterialTheme.typography.bodyLarge,
                             color = if (completed || dropped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                             textDecoration = if (completed || dropped) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
-                        if (!completed) SharedDueSummary(child)
+                        // A step that cannot be ticked says when it can.
+                        if (!completed && !dropped && SharedChecklistActions.snoozed(child, emptyMap())) SharedSnoozeUntil(child, membership)
+                        else if (!completed) SharedDueSummary(child)
                     }
                     if (claimant != null) memberName(membership, claimant).let { Avatar(it, stringResource(R.string.task_claimed_by, it)) }
                 }
@@ -76,9 +80,9 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
         if (canAdd && (checklist || offerSplit)) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
             Modifier.testTag("checklist-add"), icon = if (checklist) R.drawable.ic_plus else R.drawable.ic_list_checks)
     }
-    confirmation?.let { action -> BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_complete), enabled = enabled,
+    confirmation?.let { action -> BunDialog(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)), { confirmation = null }, action = stringResource(R.string.task_done), enabled = enabled,
         actionTag = "checklist-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
-        Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
+        Text(stringResource(R.string.task_confirm_done))
     } }
 }
 

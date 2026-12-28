@@ -136,7 +136,7 @@ fun HouseholdScreen(account: AccountData, signIn: SignInModel, onSetup: () -> Un
                         if (home.owner) {
                             var code by remember(invitation.id) { mutableStateOf("") }
                             OutlinedTextField(code, { if (it.length <= 6 && it.all(Char::isDigit)) code = it },
-                                label = { Text(stringResource(R.string.household_confirm_code)) }, singleLine = true,
+                                keyboardOptions = NumberKeys, label = { Text(stringResource(R.string.household_confirm_code)) }, singleLine = true,
                                 modifier = Modifier.fillMaxWidth().testTag("household-confirm-code"))
                             Button(onClick = { model.command("approve", home, invitation = invitation, code = code) },
                                 enabled = code.length == 6 && !model.busy, modifier = Modifier.testTag("household-approve")) {

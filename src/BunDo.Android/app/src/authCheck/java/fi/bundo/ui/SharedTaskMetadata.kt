@@ -23,9 +23,11 @@ import org.json.JSONObject
 /** The calendar day of a deadline as this household sees it. */
 internal fun dueDate(due: JSONObject, today: LocalDate): LocalDate = runCatching { LocalDate.parse(due.getString("localDate")) }.getOrDefault(today)
 
-/** The task's own next step, or the first open step of a checklist. */
-internal fun sharedNextStep(task: JSONObject, tasks: Map<String, JSONObject>): String =
-    TaskBrief.parse(task.nullableString("description").orEmpty()).next.ifEmpty { SharedChecklistActions.nextChild(task, tasks) }
+/** The task's own next step, or the first open step of a checklist. Null for a checklist with no step to do now, which needs no step written either. */
+internal fun sharedNextStep(task: JSONObject, tasks: Map<String, JSONObject>): String? {
+    val written = TaskBrief.parse(task.nullableString("description").orEmpty()).next
+    return if (written.isNotEmpty() || !task.optBoolean("isChecklist")) written else SharedChecklistActions.nextChild(task, tasks).ifEmpty { null }
+}
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,26 +83,27 @@ internal fun nextMonday(today: LocalDate): LocalDate? =
     today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY)).takeIf { it != today.plusDays(1) }
 
 @Composable
-internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enabled: Boolean, onAction: (SharedTaskAction) -> Unit) {
+internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enabled: Boolean, chosen: String = "",
+    onAction: (SharedTaskAction, String) -> Unit) {
     val zone = membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"
     val today = LocalDate.now(ZoneId.of(zone))
     var invalidTime by remember { mutableStateOf(false) }
-    fun snooze(date: LocalDate, time: LocalTime) {
+    fun snooze(date: LocalDate, time: LocalTime, choice: String) {
         val due = SharedTaskDetails.normalize(JSONObject().put("kind", "DATE_TIME").put("localDate", date.toString())
             .put("localTime", time.format(DateTimeFormatter.ofPattern("HH:mm"))).put("zoneId", zone))
         invalidTime = !Instant.parse(due.getString("instant")).isAfter(Instant.now())
-        if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")))
+        if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")), choice)
     }
     var day by rememberSaveable { mutableStateOf("") }
-    val chooseTime = rememberTimeChooser(R.string.when_hide) { snooze(LocalDate.parse(day), it) }
+    val chooseTime = rememberTimeChooser(R.string.when_hide) { snooze(LocalDate.parse(day), it, "custom") }
     val chooseDate = rememberDateChooser(R.string.when_hide) { day = it.toString(); chooseTime(MORNING) }
     val monday = nextMonday(today)
     ChoiceRow {
-        Choice(stringResource(R.string.when_hour), { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) },
-            Modifier.testTag("task-snooze"), enabled = enabled)
-        Choice(stringResource(R.string.detail_tomorrow), { snooze(today.plusDays(1), MORNING) }, Modifier.testTag("snooze-tomorrow"), enabled = enabled)
-        if (monday != null) Choice(stringResource(R.string.when_week), { snooze(monday, MORNING) }, Modifier.testTag("snooze-week"), enabled = enabled)
-        Choice(stringResource(R.string.when_choose), { chooseDate(today.plusDays(1)) }, Modifier.testTag("snooze-custom"), enabled = enabled, icon = R.drawable.ic_calendar)
+        Choice(stringResource(R.string.when_hour), { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString()), "hour") },
+            Modifier.testTag("task-snooze"), selected = chosen == "hour", enabled = enabled)
+        Choice(stringResource(R.string.detail_tomorrow), { snooze(today.plusDays(1), MORNING, "tomorrow") }, Modifier.testTag("snooze-tomorrow"), selected = chosen == "tomorrow", enabled = enabled)
+        if (monday != null) Choice(stringResource(R.string.when_week), { snooze(monday, MORNING, "week") }, Modifier.testTag("snooze-week"), selected = chosen == "week", enabled = enabled)
+        Choice(stringResource(R.string.when_choose), { chooseDate(today.plusDays(1)) }, Modifier.testTag("snooze-custom"), selected = chosen == "custom", enabled = enabled, icon = R.drawable.ic_calendar)
     }
     if (invalidTime) Text(stringResource(R.string.detail_snooze_future), color = MaterialTheme.colorScheme.error)
     if (fi.bundo.data.SharedChecklistActions.snoozed(task, emptyMap())) SharedSnoozeUntil(task, membership)
@@ -110,7 +113,8 @@ internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enab
 @Composable
 internal fun SharedSnoozeUntil(task: JSONObject, membership: JSONObject?) {
     val zone = membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"
-    val until = task.nullableString("snoozedUntil")
+    // Without a time of its own that is still ahead, it is hidden with its checklist.
+    val until = task.nullableString("snoozedUntil")?.takeIf { Instant.parse(it) > Instant.now() }
     if (until == null) { Text(stringResource(R.string.task_snoozed), style = MaterialTheme.typography.bodySmall); return }
     val text = zoned(momentText(Instant.parse(until), ZoneId.of(zone)), zone)
     Badge(stringResource(R.string.detail_snooze_until, text), Modifier.testTag("task-snoozed-until"), icon = R.drawable.ic_moon)

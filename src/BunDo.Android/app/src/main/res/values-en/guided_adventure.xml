@@ -1,11 +1,11 @@
 <resources>
     <string name="guided_back">Back</string>
     <string name="guided_title">Plan an adventure</string>
-    <string name="guided_error">We could not finish this step. Your changes are safe. Check your connection and try again.</string>
+    <string name="guided_error">We couldn\'t finish this step. Your changes are safe. Check your connection and try again.</string>
     <string name="guided_pending">Adding the approved tasks. The adventure starts only when they have reached the family list.</string>
     <string name="guided_other_device">Continue on the device that approved this plan, or end this attempt below.</string>
     <string name="guided_cancel">End this attempt</string>
-    <string name="guided_cancel_hint">Stops this start for the whole family. Tasks already added or on their way stay on the list.</string>
+    <string name="guided_cancel_hint">The adventure won\'t start. Tasks already added or waiting to be sent stay on the family list.</string>
     <string name="guided_review_hint">Only the new tasks you keep will be added. Existing tasks stay unchanged.</string>
     <string name="guided_name">Adventure name</string>
     <string name="guided_new_task">New task</string>
@@ -19,7 +19,7 @@
     <string name="guided_time">Time limit</string>
     <string name="guided_preview_hint">Tasks go on the list only after you approve the plan.</string>
     <string name="guided_plan">Preview plan</string>
-    <string name="guided_ended">This start was stopped. Tasks already added or on their way stay on your list.</string>
+    <string name="guided_ended">The adventure was cancelled before it started. Tasks already added or waiting to be sent stay on the family list.</string>
     <string name="guided_acknowledge">Got it</string>
     <string name="guided_difficulty">Estimated difficulty</string>
     <string name="guided_stars">Estimated difficulty: %1$d of 3 stars</string>

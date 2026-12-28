@@ -8,7 +8,7 @@
     <string name="this_app">This app</string>
     <string name="voice_offline_setup">Offline speech</string>
     <string name="voice_not_downloaded">Not downloaded</string>
-    <string name="voice_audio_short">When off, audio is removed after transcription or failure.</string>
+    <string name="voice_audio_short">When this is off, recordings are deleted right after transcription, even if it fails.</string>
     <string name="voice_privacy_details">Privacy and storage details</string>
     <string name="account_switch">Use another account</string>
     <string name="account_sign_out_warning">Your data stays on this device. Sign in to the same account to use it again. For a separate copy, save the text in a recovery file and export recordings separately.</string>

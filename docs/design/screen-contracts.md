@@ -25,7 +25,8 @@ Typed capture starts with one text field. Description and due editing remain ava
 title, date, why, next step, linked work and steps. A single content scroller
 sits above persistent Move and Done controls. Checklist completion remains
 derived from its children. Date, urgency, hiding and repeats share the When
-sheet; other actions live in the options menu.
+sheet; other actions live in the options menu. Done and Not needed return to the
+list, or to the checklist a step belongs to, unless the list is beside the page.
 
 Typed capture has one persistent "Save". Steps are added on the saved task's own
 page. Phase editing groups dictation and suggestion buttons on one row where space allows,
