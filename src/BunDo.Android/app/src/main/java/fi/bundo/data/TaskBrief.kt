@@ -18,7 +18,7 @@ data class TaskBrief(val why: String = "", val next: String = "", val links: Str
     companion object {
         const val ARROW = "→"
         private val url = Regex("https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
-        private val bareHost = Regex("(?:[\\w-]+\\.)+[a-z]{2,}/\\S*|www\\.(?:[\\w-]+\\.)+[a-z]{2,}", RegexOption.IGNORE_CASE)
+        private val bareHost = Regex("(?:[\\w-]+\\.)+[a-z]{2,}(?::\\d+)?(?:[/?#]\\S*)?", RegexOption.IGNORE_CASE)
         private val brackets = mapOf(')' to '(', ']' to '[', '}' to '{')
 
         fun parse(description: String): TaskBrief {

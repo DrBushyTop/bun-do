@@ -413,10 +413,13 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
             SharedTaskControls(task, taskStates, membership, ready, failed, { action -> closeMenu(); act(action) }, section,
                 moves = moves[id] ?: 0, onWhen = { whenId = id }, onSplit = { checklistId = id }, onOpen = onOpen)
-            // An open task stops repeating in the When sheet, which a finished one does not have.
-            if (section == TaskDetailSection.MENU && task.isNull("parentId") && task.isNull("deletion") && !task.optBoolean("repeatPending") &&
-                task.optString("lifecycle", "OPEN") != "OPEN" && task.optJSONObject("repeat")?.optBoolean("active") == true)
-                MenuAction(R.string.repeat_stop, R.drawable.ic_repeat, "repeat-stop", ready) { closeMenu(); changeRepeat(task.toString(), null) }
+            // A repeat is stopped on its open task. A finished one offers the same for the task that came after it.
+            if (section == TaskDetailSection.MENU && task.isNull("deletion") && task.optString("lifecycle", "OPEN") != "OPEN")
+                task.optJSONObject("repeat")?.optString("id")?.ifEmpty { null }?.let { repeat -> taskStates.find {
+                    val other = it.optJSONObject("repeat")
+                    it.optString("lifecycle", "OPEN") == "OPEN" && it.isNull("deletion") && !it.optBoolean("repeatPending") &&
+                        other?.optString("id") == repeat && other.optBoolean("active")
+                } }?.let { next -> MenuAction(R.string.repeat_stop, R.drawable.ic_repeat, "repeat-stop", ready) { closeMenu(); changeRepeat(next.toString(), null) } }
             if (section == TaskDetailSection.MENU && task.isNull("parentId") && task.isNull("deletion") &&
                 task.optJSONObject("creation")?.optString("actorId") == membership?.optString("me")) {
                 MenuAction(if (selected.personal) R.string.visibility_share else R.string.visibility_make_private,

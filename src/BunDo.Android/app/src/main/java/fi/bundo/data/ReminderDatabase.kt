@@ -35,8 +35,9 @@ interface ReminderDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun delivered(values: List<ReminderDelivery>)
     // Reminder keys are hex digests, and a row with one means it was shown. Beside them, without household text:
-    // "visible:<key>" stays until the task is handled or the reminder swiped away, "away:<scope>:<task>" holds the time of
-    // a swiped one, "known:<scope>:<task>" marks tasks this phone has kept track of, and "sound" is the last sound.
+    // "visible:<key>" stays until the task is handled or the reminder swiped away, "away:<scope>:<task>" tells when
+    // it was swiped, "queued:<key>" waits for room, "known:<scope>:<task>" marks tasks this phone has kept track of, and
+    // "sound" is the last sound.
     @Query("DELETE FROM reminder_deliveries WHERE `key` IN (:keys)")
     suspend fun forget(keys: List<String>)
     // One row for each time this phone postponed a task: "moved:<scope>:<task>:<when>". Local on purpose.

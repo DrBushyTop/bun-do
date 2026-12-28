@@ -71,6 +71,9 @@ object ReminderPolicy {
     fun missed(candidates: List<ReminderCandidate>, delivered: Set<String>, now: Instant, knew: Set<String> = emptySet()) =
         candidates.filter { it.at <= now && it.key !in delivered && (recent(it, now) || it.place in knew) }
 
+    /** The reminders that get the room, latest first. Equal times keep their order, so nothing swaps back and forth. */
+    fun latest(candidates: List<ReminderCandidate>, room: Int) = candidates.sortedByDescending { it.at }.take(room)
+
     fun recent(candidate: ReminderCandidate, now: Instant) = candidate.at >= now.minusSeconds(24 * 60 * 60)
 
     fun next(candidates: List<ReminderCandidate>, now: Instant): Instant? =

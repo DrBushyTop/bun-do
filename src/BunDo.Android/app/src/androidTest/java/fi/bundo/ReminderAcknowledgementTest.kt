@@ -20,6 +20,7 @@ import java.util.UUID
 class ReminderAcknowledgementTest {
     private class Sink : ReminderSink {
         var posts = 0
+        override val capacity = 8
         override fun permitted() = true
         override fun cancel() {}
         override fun showing(keys: Set<String>) = keys

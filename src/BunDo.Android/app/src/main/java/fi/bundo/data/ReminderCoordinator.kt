@@ -10,6 +10,8 @@ import java.time.Instant
 import java.time.LocalTime
 
 internal interface ReminderSink {
+    /** How many reminders may show at once. */
+    val capacity: Int
     fun permitted(): Boolean
     fun cancel()
     /** Which of these Android still shows. A restart, for one, takes them all down without telling. */
@@ -38,40 +40,48 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
             fun marked(kind: String) = rows.keys.filter { it.startsWith(kind) }.map { it.removePrefix(kind) }.toSet()
             val shown = marked(VISIBLE)
             val known = marked(KNOWN)
-            val stale = shown - waiting.keys
-            // Someone who swiped a reminder away has seen it, also when a changed setting gives it a new key.
-            val missed = ReminderPolicy.missed(candidates.filter { rows[AWAY + it.place] != it.at.toEpochMilli() }, rows.keys, now, known)
+            val queued = marked(QUEUED)
+            // Someone who swiped a reminder away has seen it. It returns only for a time after that.
+            val missed = ReminderPolicy.missed(candidates.filter { (rows[AWAY + it.place] ?: Long.MIN_VALUE) < it.at.toEpochMilli() }, rows.keys, now, known)
+            // The latest ones get the room, so a pile of old reminders never keeps out what is due now.
+            val chosen = ReminderPolicy.latest(waiting.values.filter { it.key in shown } + missed, sink.capacity).map { it.key }.toSet()
+            val down = shown - chosen
+            // Those that waited for room had their chance to be heard, and return without a sound.
+            val (heard, fresh) = missed.filter { it.key in chosen }.partition { it.key in queued }
             // One sound covers everything a sync brings in. A task that comes due after that sound still gets its own.
             val sounded = rows[SOUND]?.takeIf { now.toEpochMilli() - it in 0 until SOUND_PAUSE }
-            val silent = sounded != null && missed.none { it.at.toEpochMilli() > sounded }
-            val (lost, posted) = data.lease.whileActive {
-                val lost = (shown - stale).let { it - sink.showing(it) }
-                if (stale.isNotEmpty()) sink.remove(stale, waiting.size)
-                val back = if (lost.isEmpty()) emptySet() else sink.post(lost.map(waiting::getValue), waiting.size, silent = true).orEmpty()
-                val posted = if (missed.isEmpty()) emptySet() else sink.post(missed, waiting.size, silent).orEmpty()
+            val silent = fresh.isEmpty() || sounded != null && fresh.none { it.at.toEpochMilli() > sounded }
+            val result = data.lease.whileActive {
+                val lost = (shown - down).let { it - sink.showing(it) }
+                if (down.isNotEmpty()) sink.remove(down, waiting.size)
+                if (lost.isNotEmpty()) sink.post(lost.map(waiting::getValue), waiting.size, silent = true)
+                val posted = if (fresh.isEmpty() && heard.isEmpty()) emptySet() else sink.post(fresh + heard, waiting.size, silent)
                 sink.schedule(if (sink.permitted()) ReminderPolicy.next(candidates, now) else null)
-                (lost - back) to posted
+                posted
             }
+            val posted = result.orEmpty()
             // Posting and this commit cannot be atomic. A crash can replace the same onlyAlertOnce ID.
-            // A reminder taken down by the app, or one that did not fit, counts as never shown. It comes back
-            // when its task does, or when there is room.
-            (stale + lost).flatMap { listOf(it, VISIBLE + it) }.chunked(500).forEach { dao.forget(it) }
-            val news = posted.flatMap { listOf(it, VISIBLE + it) } + listOfNotNull(SOUND.takeIf { posted.isNotEmpty() && !silent }) +
-                candidates.filter { ReminderPolicy.recent(it, now) && it.place !in known }.map { KNOWN + it.place }
+            // A reminder the app took down counts as never shown. It comes back when its task does, or when there is room.
+            // What Android refused has not had its chance yet.
+            val queue = (missed.map { it.key }.toSet() + down.intersect(waiting.keys)) - posted - (if (result == null) fresh.map { it.key }.toSet() else emptySet())
+            (down.flatMap { listOf(it, VISIBLE + it) } + (queued - queue).map { QUEUED + it }).chunked(500).forEach { dao.forget(it) }
+            val news = posted.flatMap { listOf(it, VISIBLE + it) } + (queue - queued).map { QUEUED + it } +
+                listOfNotNull(SOUND.takeIf { posted.isNotEmpty() && !silent }) +
+                candidates.filter { (ReminderPolicy.recent(it, now) || it.key in shown) && it.place !in known }.map { KNOWN + it.place }
             if (news.isNotEmpty()) dao.delivered(news.map { ReminderDelivery(it, now.toEpochMilli()) })
             data.lease.check()
         }
     }
 
-    /** Remembers a reminder that was swiped away. It returns only when its task gets a new time. */
-    suspend fun dismissed(key: String, now: Instant = Instant.now()) = data.lease.access {
+    /** Remembers when the reminder of a task was swiped away. Only a later time brings it back. */
+    suspend fun dismissed(key: String, scope: String, task: String, now: Instant = Instant.now()) = data.lease.access {
         val dao = data.database.reminders()
         data.database.withTransaction {
-            val candidates = candidates(data, dao.settings() ?: ReminderSettings())
+            val waiting = candidates(data, dao.settings() ?: ReminderSettings()).count { it.at <= now }
             dao.forget(listOf(VISIBLE + key))
-            candidates.find { it.key == key }?.let { dao.delivered(listOf(ReminderDelivery(AWAY + it.place, it.at.toEpochMilli()))) }
+            dao.delivered(listOf(ReminderDelivery("$AWAY$scope:$task", now.toEpochMilli())))
             // Checking the reminders at the same moment may have put it back.
-            data.lease.whileActive { sink.remove(setOf(key), candidates.count { it.at <= now }) }
+            data.lease.whileActive { sink.remove(setOf(key), waiting) }
             data.lease.check()
         }
     }
@@ -80,6 +90,7 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
         private const val VISIBLE = "visible:"
         private const val KNOWN = "known:"
         private const val AWAY = "away:"
+        private const val QUEUED = "queued:"
         private const val SOUND = "sound"
         private const val SOUND_PAUSE = 15 * 60 * 1000L
 

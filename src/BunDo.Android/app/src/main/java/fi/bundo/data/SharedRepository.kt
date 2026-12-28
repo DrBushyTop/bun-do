@@ -357,7 +357,8 @@ class SharedRepository(
             val saved = dao.draft(scope, draft.key)
             val basis = if (saved != null) saved.basis else
                 if (draft.key == InboxRepository.NEW_DRAFT) null else editBasis(draft.key, current()).toString()
-            dao.saveDraft(SharedDraft(scope, draft.key, draft.title, draft.description, System.currentTimeMillis(), basis, draft.details))
+            dao.saveDraft(SharedDraft(scope, draft.key, draft.title, draft.description,
+                draft.savedAt.takeIf { it > 0 } ?: System.currentTimeMillis(), basis, draft.details))
         }
     }
 

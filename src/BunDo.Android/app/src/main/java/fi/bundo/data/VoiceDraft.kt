@@ -19,13 +19,15 @@ data class VoiceDraft(val transcript: String, val title: String, val description
     /** Settles the day. Words like "tomorrow" leave the title only when they are the date, and links move beside it. */
     fun withDue(spoken: LocalDate): VoiceDraft {
         val due = due(spoken)
-        val quick = QuickEntry.parse(title, spoken).takeIf { it.date != null && it.iso() == due } ?: return copy(dueDate = due)
+        val quick = QuickEntry.parse(title, spoken).takeIf { it.date != null && (it.iso() == due || it.time == null && it.iso() == due.substringBefore('T')) }
+            ?: return copy(dueDate = due)
         return copy(title = quick.title, dueDate = due, description = if (quick.links.isEmpty()) description else
             TaskBrief.parse(description).let { it.copy(links = (it.links.lines() + quick.links).joinToString("\n")) }.compose())
     }
     /** What an AI revision becomes. A day already shown stays, unless the revised title names another. */
     fun revised(result: VoiceDraft, instruction: String, spoken: LocalDate): VoiceDraft {
-        val renamed = result.title != title && QuickEntry.parse(result.title, spoken).date != null
+        val before = QuickEntry.parse(title, spoken); val after = QuickEntry.parse(result.title, spoken)
+        val renamed = after.date != null && (after.date != before.date || dueDate == null && after.time != null)
         return result.copy(transcript = transcript, revisionInstruction = instruction,
             dueDate = if (renamed) null else dueDate ?: due(spoken).ifEmpty { null })
     }

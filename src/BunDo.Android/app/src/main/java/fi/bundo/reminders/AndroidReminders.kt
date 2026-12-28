@@ -47,6 +47,7 @@ internal class AndroidReminders(private val context: Context, private val data: 
     init { manager.createNotificationChannel(NotificationChannel(CHANNEL, context.getString(R.string.reminders_title),
         NotificationManager.IMPORTANCE_DEFAULT).apply { lockscreenVisibility = Notification.VISIBILITY_PRIVATE }) }
 
+    override val capacity get() = MAX_SHOWN
     override fun permitted() = permissionGranted(context)
     private fun active() = manager.activeNotifications.filter { it.tag == tag }.map { it.id }.toSet()
     // Android posts and cancels in its own time, so between two reads this keeps count of what was asked of it.
@@ -229,7 +230,10 @@ class ReminderActionWorker(context: Context, parameters: WorkerParameters) : Cor
         val scope = inputData.getString("scope") ?: return Result.success()
         try {
             if (inputData.getString("kind") == DISMISSED) {
-                inputData.getString("key")?.let { ReminderCoordinator(data, AndroidReminders(applicationContext, data)).dismissed(it) }
+                val key = inputData.getString("key") ?: return Result.success()
+                val task = inputData.getString("task") ?: return Result.success()
+                ReminderCoordinator(data, AndroidReminders(applicationContext, data)).dismissed(key, scope, task)
+                ReminderWorker.request(applicationContext, data) // Another may have waited for the room.
                 return Result.success()
             }
             val workspace = data.database.shared().workspace(scope) ?: return Result.success()

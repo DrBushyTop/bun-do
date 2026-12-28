@@ -27,7 +27,7 @@ class InboxRepository(private val database: InboxDatabase, private val lease: Da
 
     override suspend fun saveDraft(draft: EditorDraft) = lease.access {
         // Invalid task content can still be recovered as a draft.
-        dao.saveDraft(draft.copy(savedAt = System.currentTimeMillis()))
+        dao.saveDraft(draft.copy(savedAt = draft.savedAt.takeIf { it > 0 } ?: System.currentTimeMillis()))
     }
 
     override suspend fun commit(draft: EditorDraft): String = lease.access {

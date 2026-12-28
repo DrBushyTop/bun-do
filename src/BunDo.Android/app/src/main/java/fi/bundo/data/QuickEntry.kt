@@ -14,13 +14,14 @@ data class QuickEntry(val title: String, val date: LocalDate? = null, val time: 
     val links: List<String> = emptyList()) {
 
     companion object {
-        /** [bare]: a number right after the day is a time, as in "tomorrow 10". After other dates it could be anything. */
-        private class Rule(pattern: String, val leads: Boolean = false, bare: Boolean = leads, val date: (List<String>, LocalDate) -> LocalDate?) {
+        /** [bare] is what may stand before a time without "at": nothing after words like "tomorrow 10", but
+         * "Friday 13" needs minutes or am/pm to be one. [evening]: "tonight 8" is 20:00. */
+        private class Rule(pattern: String, val leads: Boolean = false, bare: String = if (leads) "|" else "", val evening: Boolean = false, val date: (List<String>, LocalDate) -> LocalDate?) {
             private val count = Regex("$pattern|").find("")!!.groupValues.size - 1
             private val clock = "(\\d{1,2})(?:[.:](\\d{2}))?\\s?(am|pm)?"
             private val named = "(?:at|klo|kello)\\s+"
             private val end = Regex("(?:(?:^|[\\s,]+)$named$clock)?(?:^|[\\s,]+)(?:(?:on|by|before|due)\\s+)?(?:$pattern)(?:\\s+menness[äÄ])?" +
-                "(?:\\s+${if (bare) "(?:$named)?" else named}$clock)?[.!]?$", RegexOption.IGNORE_CASE)
+                "(?:\\s+(?:$named$bare)$clock)?[.!]?$", RegexOption.IGNORE_CASE)
             private val start = Regex("^(?:$pattern)(?:\\s+$named$clock)?[,:]?\\s+(?=\\S)", RegexOption.IGNORE_CASE)
 
             fun find(text: String, today: LocalDate): QuickEntry? {
@@ -36,12 +37,12 @@ data class QuickEntry(val title: String, val date: LocalDate? = null, val time: 
                     val time = if (hour.isEmpty()) null else runCatching {
                         val value = hour.toInt()
                         if (half.isNotEmpty()) require(value in 1..12)
-                        LocalTime.of(if (half.isEmpty()) value else value % 12 + if (half.equals("pm", true)) 12 else 0,
+                        LocalTime.of(if (half.isEmpty()) value + (if (evening && value in 1..11) 12 else 0) else value % 12 + if (half.equals("pm", true)) 12 else 0,
                             minute.ifEmpty { "0" }.toInt())
                     }.getOrNull() ?: continue
                     val title = text.removeRange(match.range).trim().trimEnd(',').trim()
                     // "Tomorrow" alone is a title, not an empty task with a date.
-                    if (title.isNotEmpty()) return QuickEntry(if (leading) title.replaceFirstChar { it.titlecase() } else title, date, time)
+                    if (title.isNotEmpty()) return QuickEntry(if (leading && title.substringBefore(' ').none(Char::isUpperCase)) title.replaceFirstChar { it.titlecase() } else title, date, time)
                 }
                 return null
             }
@@ -69,12 +70,13 @@ data class QuickEntry(val title: String, val date: LocalDate? = null, val time: 
         private val rules = listOf(
             Rule("(?:day after tomorrow|ylihuomenna)", leads = true) { _, today -> today.plusDays(2) },
             Rule("(?:tomorrow|huomenna|huomiseksi)", leads = true) { _, today -> today.plusDays(1) },
-            Rule("(?:today|tonight|t[äÄ]n[äÄ][äÄ]n)", leads = true) { _, today -> today },
+            Rule("(?:tonight|t[äÄ]n[äÄ] iltana|illalla)", leads = true, evening = true) { _, today -> today },
+            Rule("(?:today|t[äÄ]n[äÄ][äÄ]n)", leads = true) { _, today -> today },
             Rule("(?:next week|ensi viikolla)") { _, today -> nextWeek(today, DayOfWeek.MONDAY) },
             Rule("(?:(?:this )?weekend|viikonloppuna)") { _, today -> today.with(TemporalAdjusters.nextOrSame(DayOfWeek.SATURDAY)) },
             Rule("(?:next ($english)|ensi ($finnish)na)", leads = true) { (en, fi), today -> nextWeek(today, day(en + fi)) },
             Rule("(?:($finnish)(?:na|ksi|hin|on))", leads = true) { (name), today -> today.with(TemporalAdjusters.next(day(name))) },
-            Rule("(?:(?:this )?($english))", bare = true) { (name), today -> today.with(TemporalAdjusters.next(day(name))) },
+            Rule("(?:(?:this )?($english))", bare = "|(?=\\d{1,2}(?:[.:]\\d{2}|\\s?[ap]m))") { (name), today -> today.with(TemporalAdjusters.next(day(name))) },
             Rule("(?:in (\\d{1,2}) (day|week)s?)") { (count, unit), today ->
                 if (unit == "day") today.plusDays(count.toLong()) else today.plusWeeks(count.toLong()) },
             Rule("(?:(\\d{1,2}) (p[äÄ]iv[äÄ]n|viikon) p[äÄ][äÄ]st[äÄ])") { (count, unit), today ->

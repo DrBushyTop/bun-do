@@ -272,6 +272,37 @@ class NextStepUiTest {
         }
     }
 
+    @Test fun aFinishedRepeatIsStoppedOnTheTaskThatCameAfterIt() {
+        fixture()
+        fun open(id: String) { compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-menu").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag("task-menu").performClick(); compose.onNodeWithTag("task-delete").assertExists() }
+        val repeat = JSONObject().put("id", UUID.randomUUID().toString()).put("version", "2").put("active", true).put("title", "Order ventilation filters")
+            .put("description", JSONObject.NULL).put("rule", JSONObject().put("frequency", "DAILY").put("weekday", JSONObject.NULL).put("zoneId", zone.id))
+        fun save(index: Int, task: JSONObject) = runBlocking {
+            data.database.shared().saveBase(SharedBase(state.scope, ids[index], task.toString()))
+            data.database.shared().saveProjection(SharedProjection(state.scope, ids[index], task.toString()))
+        }
+        val finished = task(3).put("lifecycle", "COMPLETED").put("repeat", JSONObject(repeat.toString()).put("version", "1"))
+        save(3, finished)
+        compose.runOnIdle { opened = fi.bundo.reminders.OpenTask(state.scope, ids[3], false) }
+        open(ids[3])
+        compose.onNodeWithTag("repeat-stop").assertDoesNotExist() // Nothing is left to stop.
+        save(4, task(4).put("repeat", repeat))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("repeat-stop").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("repeat-stop").assertIsEnabled()
+    }
+
+    @Test fun aDraftKeepsTheDayItWasTypedOn() {
+        fixture()
+        runBlocking {
+            val monday = java.time.Instant.parse("2026-12-21T10:00:00Z").toEpochMilli()
+            repository.saveDraft(EditorDraft(InboxRepository.NEW_DRAFT, "Call mum tomorrow", savedAt = monday))
+            val reopened = repository.draft(InboxRepository.NEW_DRAFT)
+            repository.saveDraft(reopened.copy(description = "Because of the cake"))
+            assertEquals(monday, repository.draft(InboxRepository.NEW_DRAFT).savedAt)
+        }
+    }
+
     @Test fun aVersionNumberInATitleIsNotADate() {
         fixture()
         compose.onNodeWithTag("capture").performClick()

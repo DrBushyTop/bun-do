@@ -37,7 +37,8 @@ class TaskBriefTest {
         assertEquals(listOf("https://en.wikipedia.org/wiki/Helsinki_(disambiguation)"), links("Read https://en.wikipedia.org/wiki/Helsinki_(disambiguation)."))
         assertEquals(listOf("https://example.com/a"), links("Read this (https://example.com/a)."))
         assertEquals("Read this", TaskBrief.withoutLinks("Read this (https://example.com/a)"))
-        assertEquals("https://www.example.com", TaskBrief.parse(TaskBrief(links = "www.example.com").compose()).links)
+        for (typed in listOf("www.example.com", "example.com", "example.com?x=1", "www.example.com:8080", "example.com/a"))
+            assertEquals("https://$typed", TaskBrief.parse(TaskBrief(links = typed).compose()).links)
     }
 
     @Test fun linksAreNamedTheWayPeopleSayThem() {
@@ -76,6 +77,10 @@ class SpokenTaskTest {
         assertEquals("Call mum" to "2026-12-29", revised("Call mum tomorrow").let { it.title to it.dueDate })
         assertEquals("Call mum" to "2027-01-01", revised("Call mum on Friday").let { it.title to it.dueDate })
         assertEquals("", revised("Call mum", draft.copy(dueDate = "")).dueDate)
+        for (chosen in listOf("", "2027-01-05")) assertEquals(chosen, revised("Call mum about the cake tomorrow", draft.copy(dueDate = chosen)).dueDate)
+        val timed = VoiceDraft("", "Call mum tomorrow at 10")
+        assertEquals("Call mum" to "2026-12-29T10:00", revised("Call mum tomorrow", timed).let { it.title to it.dueDate })
+        assertEquals("Call mum" to "2026-12-29T11:00", revised("Call mum tomorrow at 11", timed).let { it.title to it.dueDate })
         assertEquals("2027-01-05", revised("Call mum", draft.copy(dueDate = "2027-01-05")).dueDate)
     }
 }
@@ -102,6 +107,10 @@ class QuickEntryTest {
         check("Dentist at 10 tomorrow", "Dentist", "2026-12-29", "10:00")
         check("Hammaslääkäri huomenna 10", "Hammaslääkäri", "2026-12-29", "10:00")
         check("Hammaslääkäri klo 9.15 huomenna", "Hammaslääkäri", "2026-12-29", "09:15")
+        check("Call mum tonight 8", "Call mum", "2026-12-28", "20:00")
+        check("Soita äidille tänä iltana klo 8", "Soita äidille", "2026-12-28", "20:00")
+        check("Dentist friday 5pm", "Dentist", "2027-01-01", "17:00")
+        check("tomorrow iPhone repair", "iPhone repair", "2026-12-29")
         check("iPhone repair tomorrow", "iPhone repair", "2026-12-29")
         check("Vie paperit huomenna klo 9", "Vie paperit", "2026-12-29", "09:00")
         check("Vie paperit perjantaihin mennessä", "Vie paperit", "2027-01-01")
@@ -119,7 +128,7 @@ class QuickEntryTest {
     }
 
     @Test fun namesAndImpossibleDatesAreLeftAlone() {
-        for (text in listOf("Upgrade the server to 8.1.1234", "Compare with 2026-12-27", "Find the bill of 3.1.2020", "Meet at 9 tomorrow at 10", "Pay next week 10", "Friday report", "Write the Friday report", "Tomorrow", "Upgrade to 1.13.", "Pay 31.2.",
+        for (text in listOf("Upgrade the server to 8.1.1234", "Compare with 2026-12-27", "Find the bill of 3.1.2020", "Meet at 9 tomorrow at 10", "Pay next week 10", "Watch Friday 13", "Friday report", "Write the Friday report", "Tomorrow", "Upgrade to 1.13.", "Pay 31.2.",
             "Meet at 25", "Call today at 25", "Buy milk", "Read chapter 3")) check(text, text, null)
     }
 
