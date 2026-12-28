@@ -113,7 +113,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
             "recovery" -> R.string.account_recovery_details
             "reminders" -> R.string.reminders_title
             else -> R.string.family_account
-        })) }, navigationIcon = { TextButton(onClick = ::back) { Text(stringResource(R.string.back)) } })
+        })) }, navigationIcon = { BackAction(::back) })
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(pageScroll)
             .padding(24.dp).semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -292,7 +292,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                     }
                     // Explicit rows keep multiline actions separate at Android's largest font size.
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { pendingAction = null; action.run() }, enabled = !model.busy && !working,
+                        Button(danger = action.title == R.string.account_delete_sign_out, onClick = { pendingAction = null; action.run() }, enabled = !model.busy && !working,
                             modifier = Modifier.fillMaxWidth()) { Text(stringResource(action.button)) }
                         TextButton(onClick = { pendingAction = null }, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.account_cancel))

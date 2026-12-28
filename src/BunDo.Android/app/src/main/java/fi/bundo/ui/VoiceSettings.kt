@@ -47,7 +47,7 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
             }
         } }, confirmButton = { TextButton(onClick = { choosingMode = false }) { Text(stringResource(R.string.back)) } })
     Column(modifier.verticalScroll(pageScroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (history || setup) TextButton(onClick = { history = false; setup = false }) { Text(stringResource(R.string.back)) }
+        if (history || setup) BackAction({ history = false; setup = false }, Modifier.offset(x = (-12).dp))
         if (!history && !setup) {
             Text(stringResource(R.string.voice_settings_heading), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             SettingsNavigationRow(stringResource(R.string.voice_model), { choosingMode = true }, Modifier.testTag("voice-mode"),

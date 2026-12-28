@@ -1,6 +1,7 @@
 package fi.bundo.ui
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -55,11 +56,9 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
         val dateTime = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
         run {
             var month by rememberSaveable { mutableStateOf(false) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilterChip(selected = !month, onClick = { month = false }, modifier = Modifier.testTag("progress-week"),
-                    label = { Text(stringResource(R.string.progress_week)) })
-                FilterChip(selected = month, onClick = { month = true }, modifier = Modifier.testTag("progress-month"),
-                    label = { Text(stringResource(R.string.progress_month)) })
+            ChoiceRow(Modifier.selectableGroup()) {
+                Choice(stringResource(R.string.progress_week), { month = false }, Modifier.testTag("progress-week"), !month)
+                Choice(stringResource(R.string.progress_month), { month = true }, Modifier.testTag("progress-month"), month)
             }
             Text(pluralStringResource(R.plurals.progress_completed, stats.getInt(if (month) "monthCount" else "weekCount"), stats.getInt(if (month) "monthCount" else "weekCount")),
                 style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("progress-period-count"))

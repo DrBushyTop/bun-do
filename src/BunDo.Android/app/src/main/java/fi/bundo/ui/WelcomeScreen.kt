@@ -76,9 +76,7 @@ internal fun WelcomeScreen(
         modifier = Modifier.semantics { testTagsAsResourceId = true },
         topBar = {
             TopAppBar(title = {}, navigationIcon = {
-                if (progress.step != WelcomeStep.START) TextButton(onClick = actions.back, enabled = !busy) {
-                    Text(stringResource(R.string.back))
-                }
+                if (progress.step != WelcomeStep.START) BackAction(actions.back, enabled = !busy)
             })
         },
     ) { padding ->

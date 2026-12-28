@@ -48,8 +48,9 @@ private val ButtonShape = RoundedCornerShape(10.dp)
 private val ButtonPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
 
 @Composable
-internal fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
-    androidx.compose.material3.Button(onClick, modifier, enabled, ButtonShape, contentPadding = ButtonPadding, content = content)
+internal fun Button(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, content: @Composable RowScope.() -> Unit) =
+    androidx.compose.material3.Button(onClick, modifier, enabled, ButtonShape, colors = if (!danger) ButtonDefaults.buttonColors() else
+        ButtonDefaults.buttonColors(MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.onError), contentPadding = ButtonPadding, content = content)
 
 @Composable
 internal fun FilledTonalButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
@@ -73,6 +74,11 @@ internal fun lineIcon(id: Int) = ImageVector.vectorResource(id)
 @Composable
 internal fun IconAction(icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     IconButton(onClick, modifier, enabled) { Icon(painterResource(icon), label, Modifier.size(20.dp)) }
+
+/** Every page goes back with the same arrow in the same place. */
+@Composable
+internal fun BackAction(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, label: Int = R.string.back) =
+    IconAction(R.drawable.ic_arrow_left, stringResource(label), onClick, modifier, enabled)
 
 @Composable
 internal fun BunCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =

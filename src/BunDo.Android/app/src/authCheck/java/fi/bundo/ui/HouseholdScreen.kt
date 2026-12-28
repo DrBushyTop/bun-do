@@ -52,9 +52,7 @@ fun HouseholdScreen(account: AccountData, signIn: SignInModel, onSetup: () -> Un
     Scaffold(topBar = {
         TopAppBar(title = { Text(home?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.households_title),
             maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationIcon = { TextButton(onClick = { if (home != null) model.back() else onClose() }) {
-                Text(stringResource(R.string.household_back))
-            } }, actions = { TextButton(onClick = model::refresh, enabled = !model.busy) {
+            navigationIcon = { BackAction({ if (home != null) model.back() else onClose() }, label = R.string.household_back) }, actions = { TextButton(onClick = model::refresh, enabled = !model.busy) {
                 Text(stringResource(R.string.household_refresh))
             } })
     }, modifier = Modifier.semantics { testTagsAsResourceId = true }) { padding ->
