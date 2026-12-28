@@ -46,6 +46,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
     var recordings by remember(data) { mutableIntStateOf(0) }
     var ready by remember(data) { mutableStateOf(false) }
     var failure by remember(data) { mutableStateOf(false) }
+    var unread by remember(data) { mutableStateOf(false) }
     var exported by remember(data) { mutableStateOf(false) }
     var importPreview by remember(data) { mutableStateOf<List<RecoveryText>?>(null) }
     var selected by remember(data) { mutableStateOf(setOf<String>()) }
@@ -53,12 +54,14 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
     var pendingAction by remember { mutableStateOf<AccountAction?>(null) }
     var pendingExport by remember { mutableStateOf<Triple<AccountData, List<RecoveryText>, Boolean>?>(null) }
     val label = stringResource(R.string.account_inbox)
+    /** What the last try ended in says nothing about this one. */
+    fun start() { working = true; failure = false; exported = false }
     var importOwner by remember { mutableStateOf<AccountData?>(null) }
     val openRecovery = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val owner = importOwner
         importOwner = null
         if (uri != null && owner != null) scope.launch {
-            working = true
+            start()
             try {
                 val texts = withContext(Dispatchers.IO) {
                     owner.lease.access {
@@ -74,7 +77,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
         val request = pendingExport
         pendingExport = null
         if (uri != null && request != null) scope.launch {
-            working = true
+            start()
             try {
                 withContext(Dispatchers.IO) {
                     request.first.lease.access {
@@ -101,7 +104,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                 recordings = withContext(Dispatchers.IO) { audio.count { current.recordings.exportable(it.id) } }
                 ready = true
             }
-        } catch (_: Exception) { failure = true }
+        } catch (_: Exception) { unread = true }
     }
     val pageScroll = key(page) { rememberScrollState() }
     fun back() { if (page == initialPage) onClose() else page = initialPage }
@@ -123,7 +126,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
             if (model.busy || model.errorCode.isNotEmpty() || actionableStatus)
                 Text(stringResource(model.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (model.busy || working || !ready) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (failure) Text(stringResource(R.string.account_operation_failed), color = MaterialTheme.colorScheme.error)
+            if (failure || unread) Text(stringResource(R.string.account_operation_failed), color = MaterialTheme.colorScheme.error)
             if (accounts.unexpectedFiles) Text(stringResource(if (page == "recovery") R.string.account_recovery_failed else if (signedIn) R.string.account_recovery_check else R.string.account_recovery_needed), color = MaterialTheme.colorScheme.error)
             when (page) {
                 "reminders" -> if (current != null) key(current.lease.generation) { ReminderSettingsSection(current) }
@@ -156,7 +159,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                             Text(stringResource(R.string.voice_cancel)) } }) { modifier -> Button(enabled = selected.isNotEmpty() && !working && current != null, onClick = {
                             val owner = current!!
                             scope.launch {
-                                working = true
+                                start()
                                 try {
                                     withContext(Dispatchers.IO) { accounts.importText(owner, preview.filter { it.source in selected }) }
                                     if (data === owner && owner.lease.active) { importPreview = null; selected = emptySet() }
@@ -188,7 +191,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                         SettingsNavigationRow(stringResource(R.string.account_import_preview), {
                             val owner = current!!
                             scope.launch {
-                                working = true
+                                start()
                                 try {
                                     val preview = withContext(Dispatchers.IO) { accounts.anonymousPreview(owner) }
                                     if (data === owner && owner.lease.active) { importPreview = preview; selected = emptySet() }
@@ -216,7 +219,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                     if (signedIn && selectedWorkspace == null) SettingsNavigationRow(stringResource(R.string.visibility_only_me), {
                         val owner = current!!
                         scope.launch {
-                            working = true
+                            start()
                             try {
                                 val personal = owner.personalWorkspace()
                                 owner.selectHousehold(personal.workspaceId, personal.epoch, personal.name, true)

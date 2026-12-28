@@ -46,11 +46,11 @@
     <string name="voice_licenses">Licenses</string>
     <string name="voice_attribution">Parakeet TDT 0.6b v3 by NVIDIA, CC BY 4.0. ONNX/int8 conversion by sherpa-onnx. Runtime sherpa-onnx 1.13.7, Apache 2.0; ONNX Runtime, MIT. CPU, arm64-v8a, 2 threads. License texts are included with the app.</string>
     <string name="voice_permission">Microphone access is off. Allow it in Android app settings to record, or type instead.</string>
-    <string name="voice_model_space">Not enough space to install the model. Free about 1.5 GiB and retry. Your existing model and typed work are unchanged.</string>
+    <string name="voice_model_space">Not enough space for offline speech. It needs about 1.5 GB of free space. Free up space and try again. Your tasks are saved.</string>
     <string name="voice_audio_space">No room for a new recording. Delete old ones, and export any you want to keep first. You can also type.</string>
     <string name="voice_silence">No speech detected. Record again or type your task.</string>
     <string name="voice_too_long">Too much speech for one task. Try a shorter recording or type it.</string>
-    <string name="voice_installed">Local speech is ready. Recording and transcription now work offline.</string>
+    <string name="voice_installed">Offline speech is ready. You can now dictate without a connection.</string>
     <string name="voice_saved">Task saved.</string>
     <string name="voice_exported">Audio exported.</string>
     <string name="task_delete">Delete task</string>

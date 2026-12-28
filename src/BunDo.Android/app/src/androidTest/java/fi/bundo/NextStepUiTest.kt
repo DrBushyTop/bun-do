@@ -382,6 +382,17 @@ class NextStepUiTest {
         compose.onNodeWithText("Water the plants").assertIsDisplayed()
     }
 
+    @Test fun aTaskHiddenByTheMineFilterIsOnlySaidToBeSaved() {
+        fixture()
+        compose.onNodeWithTag("queue-filter").performClick()
+        compose.onNodeWithTag("filter-mine").performScrollTo().performClick()
+        compose.onNodeWithTag("capture").performClick()
+        compose.onNodeWithTag("title").performTextInput("Water the plants")
+        compose.onNodeWithTag("title").performImeAction()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Saved.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Saved under", substring = true).assertDoesNotExist()
+    }
+
     @Test fun hidingSaysThatItIsForTheWholeFamily() {
         fixture()
         open(1)

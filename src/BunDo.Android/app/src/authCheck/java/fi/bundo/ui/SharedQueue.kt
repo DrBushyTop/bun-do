@@ -76,6 +76,7 @@ internal fun SharedQueue(
     onMove: (String) -> Unit = {},
     onEdit: (String, String) -> Unit = { _, _ -> },
     onReorder: (Boolean) -> Unit = {},
+    onMine: (Boolean) -> Unit = {},
     /** A task just added, to be shown if it landed out of sight. */
     reveal: String? = null,
     onRevealed: () -> Unit = {},
@@ -90,6 +91,8 @@ internal fun SharedQueue(
     val full = ordered.filter { it.isNull("parentId") && it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" }
     val fullIds = full.map { it.getString("id") }
     var filter by rememberSaveable { mutableStateOf("all") }
+    val reportMine by rememberUpdatedState(onMine)
+    LaunchedEffect(filter, personal) { reportMine(!personal && filter == "mine") }
     var menu by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var reorder by rememberSaveable { mutableStateOf(false) }
@@ -284,7 +287,9 @@ internal fun SharedQueue(
                 LaunchedEffect(tapped, openId) {
                     if (tapped == task.id && openId == task.id) { if (motion) delay(SEEN); view.bringIntoView(); tapped = null }
                 }
-                Box(Modifier.animateItem(if (slides) tween(150) else null, if (slides) tween(200) else null, if (slides) tween(150) else null).fillMaxWidth().bringIntoViewRequester(view).testTag("queue-row-${task.id}")
+                Box(Modifier.animateItem(if (slides) tween(150) else null, if (slides) tween(200) else null,
+                    // The open card is too tall to fade out over the rows that take its place.
+                    if (slides && openId != task.id) tween(150) else null).fillMaxWidth().bringIntoViewRequester(view).testTag("queue-row-${task.id}")
                     .then(if (!canComplete) Modifier else Modifier
                         .semantics { customActions = listOf(CustomAccessibilityAction(complete) { currentComplete(); true }) }
                         .pointerInput(task.id, canComplete) {
@@ -386,12 +391,12 @@ internal fun SharedQueue(
     }
 }
 
-/** What a swiped row uncovers. The tick turns green when letting go will finish the task. */
+/** What a swiped row uncovers. Both change when letting go will finish the task. */
 @Composable
 private fun SwipeTick(width: Float, far: Boolean, modifier: Modifier) = Box(modifier) {
     val colors = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxHeight().width(with(LocalDensity.current) { width.toDp() }).clipToBounds().background(colors.secondaryContainer), Alignment.CenterStart) {
-        Icon(painterResource(R.drawable.ic_check), null, Modifier.padding(start = 16.dp).requiredSize(20.dp), tint = if (far) colors.primary else colors.onSurfaceVariant)
+    Box(Modifier.fillMaxHeight().width(with(LocalDensity.current) { width.toDp() }).clipToBounds().background(if (far) colors.primary else colors.secondaryContainer), Alignment.CenterStart) {
+        Icon(painterResource(if (far) R.drawable.ic_circle_check else R.drawable.ic_check), null, Modifier.padding(start = 16.dp).requiredSize(20.dp), tint = if (far) colors.onPrimary else colors.onSurfaceVariant)
     }
 }
 

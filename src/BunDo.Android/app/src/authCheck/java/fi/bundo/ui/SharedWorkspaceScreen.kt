@@ -207,6 +207,9 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     /** For a tap whose result is already on the screen, so it must wait for the one before it instead of being lost. */
     fun runNext(action: () -> Unit) { scope.launch { snapshotFlow { busy }.first { !it }; action() } }
     var finished by remember { mutableStateOf<Pair<String, String?>?>(null) }
+    var stepTapped by remember { mutableStateOf("") }
+    // The list shows only what is mine, where a new task, which nobody has taken, does not appear.
+    var onlyMine by remember { mutableStateOf(false) }
     var added by remember(selected.scope) { mutableStateOf<String?>(null) }
     var audienceMenu by remember { mutableStateOf(false) }
     var visibilityPreview by remember(selected.scope) { mutableStateOf<VisibilityPreview?>(null) }
@@ -306,8 +309,6 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 }
                 else -> null
             }
-            feedback = null
-            if (action.kind == "CompleteTask") feedback = HouseholdFeedback(++completionTurn, "complete")
             // The page shows that the task is finished, and then there is nothing left to do on it.
             if (action.kind in listOf("CompleteTask", "CancelTask") && openPage == taskId) {
                 delay(250)
@@ -315,6 +316,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
             if (message != null) scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
+                feedback = if (action.kind == "CompleteTask") HouseholdFeedback(++completionTurn, "complete") else null
                 // Whoever had the task, or a step of it, no longer has it. That does not come back, so this is not called undoing.
                 val undoName = if (freed) resources.getString(R.string.when_show_now) else undoLabel
                 val undo = action.kind in listOf("CompleteTask", "CancelTask", "SetSnooze")
@@ -418,7 +420,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             feedback = HouseholdFeedback(System.nanoTime(), "file")
             snackbar.currentSnackbarData?.dismiss()
             val task = repository.taskStates.first().find { it.getString("id") == id }
-            val inView = destination == "queue" && !dueOnly && !deleted && !history && !snoozed
+            val inView = destination == "queue" && !dueOnly && !deleted && !history && !snoozed && !onlyMine
             val message = if (task == null || !inView) resources.getString(R.string.detail_saved) else {
                 added = id
                 val today = java.time.LocalDate.now(java.time.ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"))
@@ -442,7 +444,9 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 onDispose { if (openPage == id) openPage = null; if (failed == "task:$id") failed = null }
             }
             val ready = !slow && current?.blocked == null && recovery == null
-            if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id }, ::act,
+            if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id },
+                // Steps are often ticked one after another. The same step tapped twice is still one tap.
+                { step -> if (!busy || step.displayed != stepTapped) { stepTapped = step.displayed; runNext { act(step) } } },
                 offerSplit = (moves[id] ?: 0) < fi.bundo.reminders.DECISION_MOVES)
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
             SharedTaskControls(task, taskStates, membership, ready, failed == "task:$id" && whenId == null, { action -> closeMenu(); act(action) }, section,
@@ -472,7 +476,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         } },
         queueList = { onOpen, onEdit, settings -> SharedQueue(queueRows, taskStates, membership,
             !slow && current?.blocked == null && recovery == null, onOpen, { action -> if (action.kind == "CompleteTask") runNext { act(action) } else act(action) },
-            onReorder = { reordering = it }, reveal = added, onRevealed = { added = null },
+            onReorder = { reordering = it }, onMine = { onlyMine = it }, reveal = added, onRevealed = { added = null },
             onFullQueue = { history = false; deleted = false; snoozed = false; dueOnly = false },
             audience = { Audience() },
             personal = selected.personal,

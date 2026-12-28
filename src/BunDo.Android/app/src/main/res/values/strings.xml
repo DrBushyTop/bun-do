@@ -47,11 +47,11 @@
     <string name="voice_licenses">Lisenssit</string>
     <string name="voice_attribution">NVIDIAn Parakeet TDT 0.6b v3, CC BY 4.0. ONNX/int8-muunnos: sherpa-onnx. Kirjasto sherpa-onnx 1.13.7, Apache 2.0; ONNX Runtime, MIT. CPU, arm64-v8a, 2 säiettä. Lisenssitekstit sisältyvät sovellukseen.</string>
     <string name="voice_permission">Mikrofonin käyttö on estetty. Salli se Androidin sovellusasetuksissa tai kirjoita tehtävä.</string>
-    <string name="voice_model_space">Puhemallille ei ole tilaa. Vapauta noin 1,5 GiB ja yritä uudelleen. Nykyinen malli ja kirjoitetut tehtävät säilyvät.</string>
+    <string name="voice_model_space">Puheentunnistukselle ei ole tilaa. Se vaatii noin 1,5 Gt vapaata tilaa. Vapauta tilaa ja yritä uudelleen. Tehtäväsi ovat tallessa.</string>
     <string name="voice_audio_space">Uudelle äänitykselle ei ole tilaa. Poista vanhoja äänityksiä, mutta vie ensin talteen ne, jotka haluat säilyttää. Voit myös kirjoittaa.</string>
     <string name="voice_silence">Puhetta ei tunnistettu. Äänitä uudelleen tai kirjoita tehtävä.</string>
     <string name="voice_too_long">Puhe on liian pitkä yhdeksi tehtäväksi. Kokeile lyhyempää äänitystä tai kirjoita.</string>
-    <string name="voice_installed">Paikallinen puheentunnistus on valmis. Äänitys ja litterointi toimivat nyt ilman verkkoyhteyttä.</string>
+    <string name="voice_installed">Puheentunnistus on ladattu. Voit nyt sanella ilman verkkoyhteyttä.</string>
     <string name="voice_saved">Tehtävä tallennettu.</string>
     <string name="voice_exported">Äänitiedosto viety.</string>
     <string name="task_delete">Poista tehtävä</string>

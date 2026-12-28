@@ -4,7 +4,7 @@
     <string name="account_anonymous">Ilman kirjautumista</string>
     <string name="account_local_notice">Perheen tehtävät päivittyvät, kun yhteys toimii. Tämän puhelimen listan tehtävät pysyvät täällä, kunnes tuot ne perheen listalle.</string>
     <string name="account_installation_reset">Puhelimen kirjautuminen on muuttunut. Kirjaudu uudelleen. Kaikkia tallennettuja tiedostoja ei ehkä voi avata.</string>
-    <string name="account_operation_failed">Toiminto epäonnistui. Lähdetiedot säilyvät. Yritä uudelleen.</string>
+    <string name="account_operation_failed">Ei onnistunut. Alkuperäiset tiedot ovat ennallaan. Yritä uudelleen.</string>
     <string name="account_export_warning">Tiedosto sisältää yksityistä tekstiä. Valitse tallennuspaikka huolella. Vie äänitykset erikseen kohdasta Luonnokset ja äänitykset.</string>
     <string name="account_exported">Teksti viety. Alkuperäiset tiedot säilyvät.</string>
     <string name="account_export_json">Tallenna palautustiedosto</string>

@@ -517,6 +517,23 @@ class SharedTaskUiTest {
         compose.onNodeWithText("1/2").performScrollTo().assertIsDisplayed()
     }
 
+    @Test fun stepsTickedOneRightAfterAnotherAreAllSaved() {
+        val (data, state) = fixture("fi", "light")
+        compose.openTask("Vie paperit kierrätykseen")
+        compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
+        compose.onNodeWithTag("checklist-draft").performTextInput("Kerää paperit\nVie keräykseen")
+        compose.onNodeWithTag("checklist-save").performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText("Kerää paperit").fetchSemanticsNodes().isNotEmpty() }
+        val steps = runBlocking { SharedRepository(data.database, DataLease(), state.scope, state.registration).taskStates.first() }
+            .filter { it.nullableString("parentId") != null }.map { it.getString("id") }
+        assertEquals(2, steps.size)
+        val taps = steps.map { compose.onNodeWithTag("checklist-check-$it").performScrollTo().fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.OnClick].action!! }
+        // Within one frame, so the first is still being saved when the second is tapped.
+        compose.runOnUiThread { taps.forEach { it() } }
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("2/2").fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(2, runBlocking { data.database.shared().intents(state.scope).count { it.kind == "CompleteTask" } })
+    }
+
     @Test fun finnishClaimAndReopenKeepDetailsOpenAndFinishingReturnsToTheList() {
         val (data, state) = fixture("fi", "light")
         compose.openTask("Vie paperit kierrätykseen")

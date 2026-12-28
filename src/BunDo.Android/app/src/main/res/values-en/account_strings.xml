@@ -4,7 +4,7 @@
     <string name="account_anonymous">Not signed in</string>
     <string name="account_local_notice">Family tasks update when you are online. Tasks in the list on this phone stay here until you import them.</string>
     <string name="account_installation_reset">This phone’s sign-in has changed. Sign in again. Some saved files may not open.</string>
-    <string name="account_operation_failed">The operation failed. Source data is unchanged. Try again.</string>
+    <string name="account_operation_failed">That didn\'t work. The original data is unchanged. Try again.</string>
     <string name="account_export_warning">The file contains private text. Choose where to save it carefully. Export recordings separately from Drafts and recordings.</string>
     <string name="account_exported">Text exported. Original data is unchanged.</string>
     <string name="account_export_json">Save recovery file</string>
