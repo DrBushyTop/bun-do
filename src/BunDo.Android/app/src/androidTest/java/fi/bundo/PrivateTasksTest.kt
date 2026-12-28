@@ -88,6 +88,30 @@ class PrivateTasksTest {
         }
     }
 
+    @Test fun a_list_with_tasks_is_not_called_empty_when_coming_from_an_empty_one() {
+        val (data, _, personal) = fixture()
+        val id = UUID.randomUUID().toString()
+        val task = JSONObject().put("id", id).put("title", "Mine").put("description", JSONObject.NULL).put("parentId", JSONObject.NULL)
+            .put("lifecycle", "OPEN").put("creation", JSONObject().put("actorId", me)).toString()
+        runBlocking {
+            data.database.shared().saveBase(SharedBase(personal.scope, id, task))
+            data.database.shared().saveProjection(SharedProjection(personal.scope, id, task))
+        }
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-empty").fetchSemanticsNodes().isNotEmpty() }
+        compose.mainClock.autoAdvance = false
+        runBlocking { data.selectHousehold(personal.workspaceId, personal.epoch, personal.name, true) }
+        val end = android.os.SystemClock.uptimeMillis() + 10_000
+        // Frame by frame, because what is wrong here would show only for a moment.
+        while (compose.onAllNodesWithTag("queue-row-$id").fetchSemanticsNodes().isEmpty()) {
+            assertTrue("The list did not open", android.os.SystemClock.uptimeMillis() < end)
+            val opened = compose.onAllNodes(hasTestTag("task-audience") and hasText(compose.activity.getString(R.string.visibility_only_me))).fetchSemanticsNodes().isNotEmpty()
+            if (opened) compose.onNodeWithTag("queue-empty").assertDoesNotExist()
+            compose.mainClock.advanceTimeByFrame()
+            android.os.SystemClock.sleep(2)
+        }
+        compose.mainClock.autoAdvance = true
+    }
+
     @Test fun changing_audience_never_overwrites_an_existing_capture_draft() {
         val (data, home, personal) = fixture()
         runBlocking { data.database.shared().saveDraft(SharedDraft(personal.scope, InboxRepository.NEW_DRAFT, "Already private", "Keep this", 1)) }

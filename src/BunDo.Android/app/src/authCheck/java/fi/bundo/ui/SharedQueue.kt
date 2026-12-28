@@ -80,6 +80,7 @@ internal fun SharedQueue(
     /** A task just added, to be shown if it landed out of sight. */
     reveal: String? = null,
     onRevealed: () -> Unit = {},
+    loaded: Boolean = true,
 ) {
     val motion = LocalHouseholdMotion.current.enabled
     val haptics = LocalHapticFeedback.current
@@ -158,7 +159,7 @@ internal fun SharedQueue(
     val slides = motion && !reorder && tapped == null && openBefore == openId
     val grows = motion && !reorder && tapped != null
     val keys = buildList {
-        add("notices"); if (groups.all { it.second.isEmpty() }) add("empty")
+        add("notices"); if (loaded && groups.all { it.second.isEmpty() }) add("empty")
         groups.forEach { (group, tasks) -> if (group != null) add("group-$group"); tasks.forEach { add(it.id) } }
     }
     LaunchedEffect(reveal, reveal in keys) {
@@ -260,7 +261,7 @@ internal fun SharedQueue(
                 Text(stringResource(R.string.reorder_help), Modifier.padding(horizontal = 16.dp), style = MaterialTheme.typography.bodySmall)
             }
             item(key = "notices") { notices() }
-            if (groups.all { it.second.isEmpty() }) item(key = "empty") {
+            if (loaded && groups.all { it.second.isEmpty() }) item(key = "empty") {
                 QueueEmptyState(if (defaultView && (personal || filter == "all")) null else ({ filter = "all"; onFullQueue() }))
             }
             groups.forEach { (group, tasks) ->
