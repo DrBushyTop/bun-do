@@ -183,7 +183,6 @@ class AdventureUiTest {
         compose.onNodeWithTag("adventure-dialog-error").assertIsDisplayed()
         compose.onNodeWithTag("adventure-save").assertTextEquals("Retry").performClick()
         assertEquals("Gather supper", action!!.getJSONObject("draft").getJSONArray("phases").getJSONObject(0).getString("name"))
-        compose.onNodeWithTag("adventure-save")
         screenshot("adventure-en-edit-error")
     }
     @Test fun queueIgnoresAStaleVisibleRowWhileItsCanonicalGenerationIsRemoved() {
