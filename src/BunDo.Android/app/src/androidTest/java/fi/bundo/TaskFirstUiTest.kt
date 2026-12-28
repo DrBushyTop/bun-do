@@ -87,7 +87,7 @@ class TaskFirstUiTest {
     @Test fun recoveryAndReminderShortcutsReturnToSettings() {
         compose.onNodeWithTag("settings").performClick()
         compose.onNodeWithTag("settings-recovery").performScrollTo().performClick()
-        compose.onNodeWithTag("recovery-backup").assertExists()
+        compose.waitUntil(5000) { compose.onAllNodesWithText(compose.activity.getString(R.string.recovery_empty)).fetchSemanticsNodes().isNotEmpty() }
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("settings-language").assertExists()
         compose.onNodeWithTag("settings-reminders").performScrollTo().performClick()

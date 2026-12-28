@@ -88,11 +88,18 @@ private val BunDoTypography = Typography(
 private val BunDoShapes = Shapes(extraSmall = RoundedCornerShape(10.dp), small = RoundedCornerShape(9.dp),
     medium = RoundedCornerShape(12.dp), large = RoundedCornerShape(16.dp), extraLarge = RoundedCornerShape(20.dp))
 
+@Composable
+internal fun darkTheme() = MaterialTheme.colorScheme.surface.luminance() < .5f
+
+/** The edge of something to press or fill in, a little clearer than the edge of a card. */
+@Composable
+internal fun controlEdge() = if (darkTheme()) Color(0xFF465248) else Color(0xFFC9D1C6)
+
 internal data class WarnColors(val text: Color, val container: Color)
 
 /** Late and repeatedly moved tasks. Red stays reserved for losing something. */
 @Composable
-internal fun warnColors() = if (MaterialTheme.colorScheme.surface.luminance() > .5f)
+internal fun warnColors() = if (!darkTheme())
     WarnColors(Color(0xFF6B4400), Color(0xFFFFE9BF)) else WarnColors(Color(0xFFFFE2A9), Color(0xFF3D3114))
 
 @Composable

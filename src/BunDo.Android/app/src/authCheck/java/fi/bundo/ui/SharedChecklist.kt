@@ -113,10 +113,10 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
     Dialog(onDismissRequest = { if (!busy) onClose(latest()) },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides density) {
-        Surface(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
+        Surface(Modifier.fillMaxSize()) {
+            Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
                     verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     IconButton(enabled = !busy, onClick = { onClose(latest()) }) {
                         Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))

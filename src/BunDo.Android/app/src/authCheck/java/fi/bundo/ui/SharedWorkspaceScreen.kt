@@ -3,12 +3,12 @@ package fi.bundo.ui
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.AlertDialog
@@ -247,7 +247,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     @Composable fun Audience(editing: Boolean = false) {
         Box {
             TextButton(onClick = { audienceMenu = true }, enabled = !busy && !state.working && !reordering,
-                modifier = Modifier.testTag("task-audience")) {
+                modifier = Modifier.offset(x = if (editing) (-10).dp else 0.dp).testTag("task-audience")) {
                 androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(if (selected.personal) R.drawable.ic_lock else R.drawable.ic_users), null,
                     Modifier.padding(end = 6.dp).size(16.dp))
                 Text(if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name,
@@ -384,15 +384,12 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 { journey(false) }, onOpen, { navigate("journey") }, { navigate("adventure") }, { navigate("queue") }, refreshing = journeyBusy, failed = journeyFailed, allowed = current != null && current?.blocked == null && recovery == null)
         }) else null,
         canEdit = current?.blocked == null, queueTasks = queueRows,
-        onSplit = if (state.editor?.let { it.key == InboxRepository.NEW_DRAFT || byId[it.key]?.let { task ->
-            task.isNull("parentId") && !task.optBoolean("isChecklist") && task.optString("lifecycle", "OPEN") == "OPEN"
-        } == true } == true) ({ model.closeEditor(true) { checklistId = it } }) else null,
         canEditTask = { id -> byId[id]?.isNull("deletion") == true },
         snackbarHost = { HouseholdSnackbar(snackbar, feedback) },
         onTaskSaved = { id, created -> if (created) run {
             feedback = HouseholdFeedback(System.nanoTime(), "file")
             snackbar.currentSnackbarData?.dismiss()
-            val message = resources.getString(if (repository.placement(id) == "EXPEDITED") R.string.detail_saved_priority else R.string.detail_saved_append)
+            val message = resources.getString(if (repository.placement(id) == "EXPEDITED") R.string.detail_saved_priority else R.string.detail_saved)
             scope.launch {
                 if (snackbar.showSnackbar(message, undoLabel, withDismissAction = true,
                         duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
@@ -467,8 +464,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                     modifier = Modifier.testTag("shared-refresh"), onClick = { dismiss(); SharedSyncWorker.request(context, data) })
             }, notices = {
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            if (dueOnly && queueRows.isEmpty()) Text(stringResource(R.string.reminders_due_empty))
-            if (deleted) Text(stringResource(if (queueRows.isEmpty()) R.string.task_deleted_empty else R.string.task_deleted_retention))
+            if (deleted && queueRows.isNotEmpty()) Text(stringResource(R.string.task_deleted_retention), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             recovery?.let { recovering ->
                 Text(stringResource(if (recovering.problem == "STORAGE_REQUIRED") R.string.shared_storage_required
                     else if (recovering.problem != null) R.string.shared_recovery_paused else R.string.shared_rebuilding))

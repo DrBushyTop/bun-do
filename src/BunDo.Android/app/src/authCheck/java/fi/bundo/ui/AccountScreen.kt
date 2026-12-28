@@ -116,7 +116,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
         })) }, navigationIcon = { BackAction(::back) })
     }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(pageScroll)
-            .padding(24.dp).semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            .padding(horizontal = 16.dp, vertical = 8.dp).semantics { testTagsAsResourceId = true }, verticalArrangement = Arrangement.spacedBy(16.dp)) {
             val current = data
             val signedIn = current?.identity != null
             val actionableStatus = model.status in listOf(R.string.identity_failed, R.string.identity_api_unavailable,
@@ -125,7 +125,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                 Text(stringResource(model.status), Modifier.semantics { liveRegion = LiveRegionMode.Polite })
             if (model.busy || working || !ready) LinearProgressIndicator(Modifier.fillMaxWidth())
             if (failure) Text(stringResource(R.string.account_operation_failed), color = MaterialTheme.colorScheme.error)
-            if (accounts.unexpectedFiles) Text(stringResource(R.string.account_recovery_needed), color = MaterialTheme.colorScheme.error)
+            if (accounts.unexpectedFiles) Text(stringResource(if (page == "recovery") R.string.account_recovery_failed else if (signedIn) R.string.account_recovery_check else R.string.account_recovery_needed), color = MaterialTheme.colorScheme.error)
             when (page) {
                 "reminders" -> if (current != null) key(current.lease.generation) { ReminderSettingsSection(current) }
                 "recovery" -> {
@@ -133,7 +133,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                     if (ready) {
                         Text(stringResource(R.string.account_pending, records.size, recordings))
                         if (records.isEmpty()) Text(stringResource(R.string.recovery_empty))
-                        else Button(onClick = { importPreview = records; selected = emptySet() }, enabled = !working,
+                        else if (importPreview == null) Button(onClick = { importPreview = records; selected = emptySet() }, enabled = !working,
                             modifier = Modifier.fillMaxWidth().testTag("recovery-review")) { Text(stringResource(R.string.recovery_review)) }
                     }
                     importPreview?.let { preview ->
@@ -163,11 +163,11 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                                 } catch (_: Exception) { failure = true }
                                 finally { working = false }
                             }
-                        }, modifier = Modifier.testTag("recovery-copy")) { Text(stringResource(R.string.account_import_selected)) }
-                        TextButton(onClick = { importPreview = null; selected = emptySet() }, enabled = !working) { Text(stringResource(R.string.back)) }
+                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("recovery-copy")) { Text(stringResource(R.string.account_import_selected)) }
+                        TextButton(onClick = { importPreview = null; selected = emptySet() }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_cancel)) }
                     }
                     if (exported) Text(stringResource(R.string.account_exported))
-                    HelpDisclosure(stringResource(R.string.recovery_backup), Modifier.testTag("recovery-backup")) {
+                    if (records.isNotEmpty()) HelpDisclosure(stringResource(R.string.recovery_backup), Modifier.testTag("recovery-backup")) {
                         Text(stringResource(R.string.account_export_warning))
                         val parts = remember(records) { runCatching { RecoveryExport.parts(records) }.getOrDefault(emptyList()) }
                         parts.forEachIndexed { index, part ->
@@ -175,7 +175,9 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                                 OutlinedButton(enabled = ready && !working && current != null, modifier = Modifier.fillMaxWidth(), onClick = {
                                     pendingExport = Triple(current!!, part, plain)
                                     export.launch("bun-do-recovery-${index + 1}.${if (plain) "txt" else "json"}")
-                                }) { Text(stringResource(if (plain) R.string.account_export_text else R.string.account_export_json, index + 1)) }
+                                }) {
+                                    Text(stringResource(if (plain) R.string.account_export_text else R.string.account_export_json) + if (parts.size > 1) " ${index + 1} / ${parts.size}" else "")
+                                }
                             }
                         }
                         Text(stringResource(R.string.recovery_formats), style = MaterialTheme.typography.bodySmall)
@@ -202,7 +204,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                 }
                 else -> {
                     Text(if (selectedWorkspace?.personal == true) stringResource(R.string.visibility_only_me) else selectedWorkspace?.name ?: stringResource(if (signedIn) R.string.account_signed_in else R.string.account_anonymous),
-                        style = MaterialTheme.typography.headlineSmall)
+                        style = MaterialTheme.typography.titleMedium)
                     if (signedIn && model.choices.isNotEmpty()) Text(stringResource(R.string.identity_selected,
                         if (current!!.identity!!.subject == "alice") "Alice" else "Bob"))
                     val membership = selectedWorkspace?.membership?.let { org.json.JSONObject(it) }
@@ -210,7 +212,9 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                         Button(onClick = onHouseholds, enabled = !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-invite")) {
                             Text(stringResource(R.string.welcome_invite))
                         }
-                    if (signedIn) SettingsNavigationRow(stringResource(R.string.visibility_only_me), {
+                    Column {
+                    // Once a list is open, its own menu offers this.
+                    if (signedIn && selectedWorkspace == null) SettingsNavigationRow(stringResource(R.string.visibility_only_me), {
                         val owner = current!!
                         scope.launch {
                             working = true
@@ -222,15 +226,15 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                             catch (_: Exception) { failure = true }
                             finally { working = false }
                         }
-                    }, Modifier.testTag("account-private-tasks"), enabled = !working && !model.busy)
+                    }, Modifier.testTag("account-private-tasks"), icon = lineIcon(R.drawable.ic_lock), enabled = !working && !model.busy)
                     if (signedIn) SettingsNavigationRow(stringResource(R.string.family_members_invites), onHouseholds,
                         Modifier.testTag("account-households"), icon = lineIcon(R.drawable.ic_house), enabled = !model.busy)
+                    // Always in Settings. Here only when something waits to be saved.
+                    if (records.isNotEmpty() || recordings > 0 || accounts.unexpectedFiles) SettingsNavigationRow(stringResource(R.string.account_recovery_details), { page = "recovery" },
+                        Modifier.testTag("account-recovery-details"), icon = lineIcon(R.drawable.ic_refresh_cw))
                     if (onSetup != null) SettingsNavigationRow(stringResource(R.string.welcome_setup), onSetup,
                         Modifier.testTag("welcome-settings"), icon = lineIcon(R.drawable.ic_plus), enabled = !model.busy)
-                    SettingsNavigationRow(stringResource(R.string.account_recovery_details), { page = "recovery" },
-                        Modifier.testTag("account-recovery-details"), icon = lineIcon(R.drawable.ic_refresh_cw))
-                    if (signedIn) SettingsNavigationRow(stringResource(R.string.account_reminder_settings), { page = "reminders" },
-                        Modifier.testTag("account-reminders"), icon = lineIcon(R.drawable.ic_bell))
+                    }
                     @Composable fun signInChoices() {
                         model.choices.ifEmpty { listOf("") }.forEach { choice ->
                             OutlinedButton(enabled = !model.busy && !working && ready,

@@ -124,7 +124,7 @@ class VoiceFlowUiTest {
                 compose.onNodeWithTag("guided-record").performScrollTo().performClick()
             }
             compose.waitUntil(10_000) { controller.state.value.phase == "RECORDING" }
-            compose.onNodeWithTag("stop-recording").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithTag("stop-recording").assertIsDisplayed()
             compose.onNodeWithTag("install-model").assertDoesNotExist()
             screenshot("recording-$language")
             compose.onNodeWithTag("stop-recording").performClick()

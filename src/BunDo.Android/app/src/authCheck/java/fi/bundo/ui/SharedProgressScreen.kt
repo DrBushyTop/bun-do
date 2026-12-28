@@ -42,9 +42,9 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
     val locale = LocalConfiguration.current.locales[0]
     val refreshLabel = stringResource(R.string.refresh_progress)
     RefreshPage(refreshLabel, refreshing, allowed, onRefresh, Modifier.testTag("progress-page")) {
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         RefreshHeading(stringResource(R.string.progress_together), refreshLabel, allowed && !refreshing, onRefresh)
-        if (failed) Text(stringResource(R.string.journey_failed), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("progress-error"))
+        if (failed) ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("progress-error"))
         if (snapshot == null) {
             Text(stringResource(R.string.progress_unavailable))
             if (onAdventure != null) SettingsNavigationRow(stringResource(R.string.adventure_open), onAdventure,
@@ -61,12 +61,12 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
                 Choice(stringResource(R.string.progress_month), { month = true }, Modifier.testTag("progress-month"), month)
             }
             Text(pluralStringResource(R.plurals.progress_completed, stats.getInt(if (month) "monthCount" else "weekCount"), stats.getInt(if (month) "monthCount" else "weekCount")),
-                style = MaterialTheme.typography.titleLarge, modifier = Modifier.testTag("progress-period-count"))
+                style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("progress-period-count"))
             val buckets = stats.getJSONArray(if (month) "monthWeeks" else "weekDays")
             val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
             fun date(value: String) = format.format(LocalDate.parse(value))
             Text(stringResource(R.string.progress_period, date(buckets.getJSONObject(0).getString("start")),
-                date(buckets.getJSONObject(buckets.length() - 1).getString("end"))))
+                date(buckets.getJSONObject(buckets.length() - 1).getString("end"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val maximum = (0 until buckets.length()).maxOf { buckets.getJSONObject(it).getInt("count") }.coerceAtLeast(1)
             if (stats.getInt(if (month) "monthCount" else "weekCount") == 0) {
                 Text(stringResource(R.string.progress_empty_period))
@@ -87,7 +87,7 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
                     val description = stringResource(R.string.progress_bucket, spokenLabel, count)
                     Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = description },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(count.toString(), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(if (count > 0) count.toString() else "", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Box(Modifier.height(144.dp).fillMaxWidth(), contentAlignment = Alignment.BottomCenter) {
                             if (count > 0) Box(Modifier.fillMaxWidth(.7f).fillMaxHeight(count.toFloat() / maximum)
                                 .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp)))
@@ -97,16 +97,16 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
                 }
             }
             HorizontalDivider()
-            Text(pluralStringResource(R.plurals.progress_streak, stats.getInt("streak"), stats.getInt("streak")), style = MaterialTheme.typography.titleLarge,
+            Text(pluralStringResource(R.plurals.progress_streak, stats.getInt("streak"), stats.getInt("streak")), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("progress-streak").semantics { heading() })
 
-            Text(pluralStringResource(R.plurals.progress_lifetime, stats.getInt("lifetimeCount"), stats.getInt("lifetimeCount")), style = MaterialTheme.typography.titleLarge,
+            Text(pluralStringResource(R.plurals.progress_lifetime, stats.getInt("lifetimeCount"), stats.getInt("lifetimeCount")), style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("progress-lifetime").semantics { heading() })
-            if (stats.getInt("reachedMilestone") > 0) Text(stringResource(R.string.progress_milestone, stats.getInt("reachedMilestone")))
-            if (!stats.isNull("nextMilestone")) Text(stringResource(R.string.progress_next_milestone, stats.getInt("nextMilestone")))
-            if (!stats.isNull("nextMilestone")) LinearProgressIndicator(
-                progress = { stats.getInt("lifetimeCount").toFloat() / stats.getInt("nextMilestone") },
-                modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}, gapSize = 0.dp, drawStopIndicator = {})
+            if (!stats.isNull("nextMilestone")) Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                LinearProgressIndicator(progress = { stats.getInt("lifetimeCount").toFloat() / stats.getInt("nextMilestone") },
+                    modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}, gapSize = 0.dp, drawStopIndicator = {})
+                Text(stringResource(R.string.progress_next_milestone, stats.getInt("nextMilestone")), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (onJourney != null) SettingsNavigationRow(stringResource(R.string.journey_open), onJourney,
                 Modifier.testTag("journey-open"), icon = ImageVector.vectorResource(R.drawable.bun_do))
             if (onAdventure != null) SettingsNavigationRow(stringResource(R.string.adventure_open), onAdventure,

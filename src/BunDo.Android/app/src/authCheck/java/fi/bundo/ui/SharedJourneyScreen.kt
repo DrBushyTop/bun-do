@@ -37,14 +37,13 @@ internal fun SharedJourneyScreen(progress: String?, busy: Boolean, failed: Boole
     RefreshPage(refreshLabel, busy, allowed, onRefresh, Modifier.testTag("journey-page")) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("journey-screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
             RefreshHeading(stringResource(R.string.journey_title), refreshLabel, allowed && !busy, onRefresh)
         }
         HouseholdWorld()
-        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(bottom = 24.dp),
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (failed) Text(stringResource(R.string.journey_failed), color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag("journey-error"))
+            if (failed) ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("journey-error"))
             if (journey == null) {
                 Text(stringResource(R.string.journey_loading))
             } else {

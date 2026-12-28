@@ -3,9 +3,9 @@ package fi.bundo.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -34,14 +34,14 @@ internal fun sharedNextStep(task: JSONObject, tasks: Map<String, JSONObject>): S
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun SharedDueSummary(task: JSONObject) {
+internal fun SharedDueSummary(task: JSONObject, showDate: Boolean = false) {
     val due = task.optJSONObject("due")
     if (due == null && !task.optBoolean("urgent")) return
     val today = LocalDate.now(ZoneId.of(due?.getString("zoneId") ?: "Europe/Helsinki"))
     val late = due?.takeIf { task.optString("lifecycle", "OPEN") == "OPEN" }?.let { lateLabel(dueDate(it, today), today) }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        if (task.optBoolean("urgent")) Badge(stringResource(R.string.detail_urgent), tone = Tone.WARN)
-        if (due != null) Badge(listOfNotNull(dueLabel(due), late).joinToString(" · "), tone = if (late != null) Tone.WARN else Tone.QUIET, icon = R.drawable.ic_calendar)
+        if (task.optBoolean("urgent")) Badge(stringResource(R.string.detail_urgent))
+        if (due != null) Badge(if (showDate) listOfNotNull(dueLabel(due), late).joinToString(" · ") else late ?: dueLabel(due), tone = if (late != null) Tone.WARN else Tone.QUIET, icon = R.drawable.ic_calendar)
     }
     when (due?.optString("adjustment")) {
         "GAP_FORWARD" -> Text(stringResource(R.string.detail_gap), style = MaterialTheme.typography.bodySmall)
@@ -66,10 +66,15 @@ internal fun SharedTaskAttribution(task: JSONObject, membership: JSONObject?, sh
             }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("task-last-change"))
         }
         task.optJSONObject("creation")?.let { creation ->
-            val captured = creation.nullableString("capturedAt")?.let(::time) ?: stringResource(R.string.detail_unknown_capture)
+            val captured = creation.nullableString("capturedAt")?.let(::time)
             val actor = creation.nullableString("actorId")
-            Text(if (actor == null) stringResource(R.string.detail_anonymous_created, captured)
-                else stringResource(R.string.detail_created, memberName(membership, actor), captured),
+            val text = when {
+                actor != null && captured != null -> stringResource(R.string.detail_created, memberName(membership, actor), captured)
+                actor != null -> stringResource(R.string.activity_created, memberName(membership, actor))
+                captured != null -> stringResource(R.string.detail_anonymous_created, captured)
+                else -> return@let
+            }
+            Text(text,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("task-creation"))
         }
     }
@@ -77,7 +82,6 @@ internal fun SharedTaskAttribution(task: JSONObject, membership: JSONObject?, sh
 
 @Composable
 internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enabled: Boolean, onAction: (SharedTaskAction) -> Unit) {
-    val context = LocalContext.current
     val zone = membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"
     val today = LocalDate.now(ZoneId.of(zone))
     var invalidTime by remember { mutableStateOf(false) }
@@ -87,15 +91,16 @@ internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enab
         invalidTime = !Instant.parse(due.getString("instant")).isAfter(Instant.now())
         if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")))
     }
+    var day by rememberSaveable { mutableStateOf("") }
+    val chooseTime = rememberTimeChooser { snooze(LocalDate.parse(day), it) }
+    val chooseDate = rememberDateChooser { day = it.toString(); chooseTime(LocalTime.of(9, 0)) }
     val monday = today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
     ChoiceRow {
         Choice(stringResource(R.string.when_hour), { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) },
             Modifier.testTag("task-snooze"), enabled = enabled)
         Choice(stringResource(R.string.detail_tomorrow), { snooze(today.plusDays(1), LocalTime.of(9, 0)) }, Modifier.testTag("snooze-tomorrow"), enabled = enabled)
         Choice(stringResource(R.string.when_week), { snooze(monday, LocalTime.of(9, 0)) }, Modifier.testTag("snooze-week"), enabled = enabled)
-        Choice(stringResource(R.string.when_choose), {
-            chooseDate(context, today.plusDays(1)) { date -> chooseTime(context, LocalTime.of(9, 0)) { time -> snooze(date, time) } }
-        }, Modifier.testTag("snooze-custom"), enabled = enabled, icon = R.drawable.ic_calendar)
+        Choice(stringResource(R.string.when_choose), { chooseDate(today.plusDays(1)) }, Modifier.testTag("snooze-custom"), enabled = enabled, icon = R.drawable.ic_calendar)
     }
     if (invalidTime) Text(stringResource(R.string.detail_snooze_future), color = MaterialTheme.colorScheme.error)
     if (fi.bundo.data.SharedChecklistActions.snoozed(task, emptyMap())) SharedSnoozeUntil(task, membership)
@@ -122,5 +127,5 @@ internal fun VisibilityTaskSummary(task: JSONObject) {
         "CANCELLED" -> R.string.visibility_cancelled
         else -> R.string.visibility_open
     }), style = MaterialTheme.typography.bodySmall)
-    SharedDueSummary(task)
+    SharedDueSummary(task, showDate = true)
 }

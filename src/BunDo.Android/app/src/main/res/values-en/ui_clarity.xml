@@ -5,9 +5,7 @@
     <string name="continue_action">Continue</string>
     <string name="details_expanded">Expanded</string>
     <string name="details_collapsed">Collapsed</string>
-    <string name="about_settings">About these settings</string>
     <string name="this_app">This app</string>
-    <string name="voice_settings_heading">Speak, then check the text</string>
     <string name="voice_offline_setup">Offline speech</string>
     <string name="voice_not_downloaded">Not downloaded</string>
     <string name="voice_audio_short">When off, audio is removed after transcription or failure.</string>

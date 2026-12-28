@@ -12,7 +12,6 @@
     <string name="split_step">Vaihe %1$d</string>
     <string name="split_manual">Kirjoitan vaiheet itse</string>
     <string name="split_invalid">Valitse 1–16 erilaista vaihetta. Jokainen tarvitsee lyhyen otsikon.</string>
-    <string name="split_save_first">Tallenna ja valitse vaiheet</string>
     <string name="split_cancel">Peru ehdotukset</string>
     <string name="split_online_notice">Tekoäly käyttää tehtävää ja ohjeitasi verkossa. Tarkistat vaiheet ennen niiden lisäämistä.</string>
 </resources>

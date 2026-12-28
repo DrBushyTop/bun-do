@@ -27,9 +27,8 @@ sits above persistent Move and Done controls. Checklist completion remains
 derived from its children. Date, urgency, hiding and repeats share the When
 sheet; other actions live in the options menu.
 
-Typed capture has adjacent persistent "Save" and "Save and choose steps" buttons.
-Both commit the current task; only the latter opens phase selection. Phase
-editing groups dictation and suggestion buttons on one row where space allows,
+Typed capture has one persistent "Save". Steps are added on the saved task's own
+page. Phase editing groups dictation and suggestion buttons on one row where space allows,
 with Save fixed below its scroller. Large text stacks the action pairs rather
 than clipping their labels. Explain one-step-per-line input only once.
 

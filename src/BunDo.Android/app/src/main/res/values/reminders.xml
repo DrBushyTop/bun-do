@@ -4,8 +4,8 @@
     <string name="reminders_approximate">Muistutusten ajankohta on suuntaa antava. Android voi viivästyttää niitä. Jokainen käytössä oleva laite voi muistuttaa.</string>
     <string name="reminders_off">Pois käytöstä</string>
     <string name="reminders_mine">Omat varaukset ja vapaat tehtävät</string>
-    <string name="reminders_all">Kaikki kodin tehtävät</string>
-    <string name="reminders_denied">Ilmoitukset on estetty. Erääntyneet tehtävät näkyvät silti kodin Erääntyneet-listassa.</string>
+    <string name="reminders_all">Kaikki perheen tehtävät</string>
+    <string name="reminders_denied">Ilmoitukset on estetty. Erääntyneet tehtävät näkyvät silti listalla kohdassa Tänään.</string>
     <string name="reminders_system_settings">Avaa ilmoitusasetukset</string>
     <string name="reminders_time">Kun kellonaikaa ei ole asetettu</string>
     <string name="reminders_time_hint">Käyttää tehtävän määräajalle tallennettua aikavyöhykettä.</string>
@@ -25,5 +25,4 @@
     <string name="reminders_pick_day">Valitse päivä</string>
     <string name="reminders_open_link">Avaa %1$s</string>
     <string name="reminders_due">Erääntyneet</string>
-    <string name="reminders_due_empty">Ei erääntyneitä tehtäviä juuri nyt. Siirretyt tehtävät palaavat lykkäyksen päättyessä.</string>
 </resources>

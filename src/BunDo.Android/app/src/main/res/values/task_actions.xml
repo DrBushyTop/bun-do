@@ -5,13 +5,13 @@
     <string name="task_reopen">Palauta tehtäviin</string>
     <string name="task_cancel">Ei tarvita</string>
     <string name="task_move">Siirrä tehtävää</string>
-    <string name="task_earlier">Siirrä ylemmäs</string>
-    <string name="task_later">Siirrä alemmas</string>
+    <string name="task_earlier">Ylemmäs listalla</string>
+    <string name="task_later">Alemmas listalla</string>
     <string name="task_claimed_by">%1$s tekee tätä</string>
     <string name="task_completed_by">Valmis · %1$s</string>
     <string name="task_cancelled_by">Ei tarvita · %1$s</string>
     <string name="task_former_member">Entinen jäsen</string>
-    <string name="task_household_member">Talouden jäsen</string>
+    <string name="task_household_member">Perheenjäsen</string>
     <string name="task_confirm_other">%1$s tekee tätä tehtävää. Merkitäänkö se silti valmiiksi?</string>
     <string name="task_changed_retry">Tehtävä muuttui tai toiminto ei onnistunut. Tarkista tilanne ja yritä uudelleen.</string>
     <string name="task_active_view">Tehtävät</string>

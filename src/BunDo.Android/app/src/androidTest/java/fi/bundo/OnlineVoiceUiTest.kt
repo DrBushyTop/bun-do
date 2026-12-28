@@ -146,7 +146,7 @@ class OnlineVoiceUiTest {
             } else {
                 compose.onNodeWithTag("install-model").assertDoesNotExist()
             }
-            compose.onNodeWithTag("voice-type").performScrollTo().performClick()
+            compose.onNodeWithTag("voice-type").performClick()
             assertTrue(typed)
             compose.waitForIdle()
             // Native inspection artifact contains only synthetic fixture copy.

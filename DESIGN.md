@@ -131,6 +131,7 @@ Light and dark are both supported, and follow the phone unless the user chooses.
 | onSurfaceVariant | `#566056` | `#A9B3A7` |
 | outline | `#747D73` | `#8C958B` |
 | outlineVariant | `#DDE2D9` | `#2F362F` |
+| edge of a control (`controlEdge()`) | `#C9D1C6` | `#465248` |
 | error / onError | `#BA1A1A` / `#FFFFFF` | `#FFB4AB` / `#690005` |
 | errorContainer / onErrorContainer | `#FFDAD6` / `#410002` | `#93000A` / `#FFDAD6` |
 | warningContainer / onWarningContainer | `#FFE9BF` / `#6B4400` | `#3D3114` / `#FFE2A9` |
@@ -141,17 +142,17 @@ Type is the phone's own sans, Roboto on most phones, in regular and medium. Ther
 
 Icons are Lucide outlines, 16 to 20 dp, and no other family. Buttons are 40 dp high, a page's main actions 44 and choices 36, each with a 48 dp touch target; the seven weekdays may be narrower. Spacing steps are 4, 8, 12, 16, 24 and 32 dp. The gap inside a group is about half the gap between groups. Gutters are 16 dp on compact widths, 24 dp otherwise. Controls have 9 to 10 dp corners, cards 12 to 16 dp, sheets 20 dp. Nothing is a pill except the navigation indicator. Use hairline borders rather than shadows.
 
-A view has one filled button and offers no action twice. Alternatives that belong together share one line and its whole width (`ChoiceRow`). When large text does not fit, they continue in even lines, never with one left alone.
+A view has one filled button and offers no action twice. Alternatives that belong together share one line and its whole width (`ChoiceRow`). The chosen one has a tonal fill and a 2 dp border in the primary colour. When large text does not fit, they continue in even columns, never with one left alone. Two actions side by side (`ActionPair`) are equal halves, or stack at full width.
 
-`ui/Kit.kt` holds the shared parts: buttons, choices, badge, section heading, next-step line and link chip. Use these before Material's own.
+`ui/Kit.kt` holds the shared parts: page header, buttons, fields, menus, choices, badge, section heading, next-step line, connection note and link chip. Use these before Material's own; several take over Material's name on purpose. A field has its label above it. Every page below the list has the way back and its name on one line. Every heading inside a page is a `SectionLabel`.
 
 ## Tasks
 
-- **List.** Grouped by Today, Next 7 days, No date and Later. Late, urgent and waiting reminders count as Today. The first task is a card with why, next step and actions; the others are flat rows with the next step below the title and the date at the right.
-- **Capture.** One line at the bottom, with voice beside it. A date typed in the title ("tomorrow 10", "huomenna klo 10") becomes the due date, is shown before saving, and can be put back into the title.
-- **Task.** Title, date and claim, why, next step, linked work, steps. Move and Done stay at the bottom. Edit is in the header, everything else in the menu.
-- **When.** One sheet for due date, urgency, hiding until later and repeats.
-- **Moved again.** A task shows how often it was put off from the second time. From the third, it asks what to do: a smaller step, another day, or drop it. The count is kept on the phone and is not shared.
+- **List.** Grouped by Today, Next 7 days, No date and Later. Late, urgent and waiting reminders count as Today. The first task is a card with why, next step and actions; the others are flat rows with the next step below the title and the date at the right. A late task says how late it is, not also the date. Only late and repeatedly moved tasks are amber; Urgent is a quiet badge.
+- **Capture.** One line at the bottom, with voice beside it. A date typed in the title ("tomorrow 10", "huomenna klo 10") becomes the due date, is shown under the title and as the chosen due date, and can be put back into the title. There is one Save. Steps are added on the task's own page.
+- **Task.** Title, date and claim, why, next step, linked work, steps. Move and Done stay at the bottom. Edit is in the header, everything else in the menu, with what ends the task last and Delete in red. Who took it is shown as initials and a name.
+- **When.** One sheet for due date, urgency, hiding until later and repeats. A choice takes effect at once. Only a repeat has Save, and the rest of the sheet waits while one is being edited.
+- **Moved again.** A task shows how often it was put off from the second time. From the third, it asks what to do: break it into steps, or drop it. Another day is still one tap away under Move. The count is kept on the phone and is not shared.
 - **Reminders.** One notification per task, with why and next step. It stays until the task is handled or the reminder is swiped away, also over a restart of the phone. Finishing one never hides another.
 
 Why, next step and links are kept in the ordinary description, so older clients and other tools can read them: free text is why, a last line starting with `→ ` is the next step, and lines that are only a URL are links. See `data/TaskBrief.kt`.
@@ -160,11 +161,12 @@ Why, next step and links are kept in the ordinary description, so older clients 
 
 Settings, account and Together use full-width rows with an optional icon, the current value below the label and a chevron. One row is one target. Lists, Together and Activity show cached content while they refresh. Adventure and Bun's journey live in Together and keep their artwork; its provenance is in `assets/illustrations/ARTWORK.md`.
 
-Voice records as soon as it opens. The review shows the same fields as a task, already filled in, and nothing is saved until Save. A revision by AI is shown as Current and Proposed before it is accepted, and never drops a date the user chose. Saved recordings are opt-in.
+Voice records as soon as it opens: a ring that follows the voice, the time used of two minutes, and Cancel beside Stop and review. The review shows the same fields as a task, already filled in, and nothing is saved until Save. A revision by AI is shown as Current and Proposed before it is accepted, and never drops a date the user chose. Saved recordings are opt-in.
 
 ## Behaviour and quality
 
-- Finnish and English say the same thing. Finnish is the default.
+- Finnish and English say the same thing. Finnish is the default. One word per thing: list (lista), family (perhe), hidden (piilotettu), move (siirrä).
+- A lost connection is a quiet note with what is still shown, not an error in red. Red text is for something that was refused or lost.
 - Text grows and wraps. Check font scale 1.0, 1.5 and 2.0.
 - Targets are 48 dp. Colour never carries a state alone.
 - State changes take about 200 ms. Reduced motion and the app's own switch turn optional motion off.

@@ -8,12 +8,14 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -31,7 +33,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -70,7 +71,7 @@ import fi.bundo.data.TaskBrief
 import fi.bundo.speech.VoiceController
 
 /** What the shared workspace adds to a task's page. The page itself owns the title and the brief. */
-enum class TaskDetailSection { STATUS, STEPS, HISTORY, FOOTER, MENU }
+enum class TaskDetailSection { STATUS, STEPS, HISTORY, FOOTER, MENU, MENU_END }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -88,7 +89,6 @@ fun InboxApp(
     taskControls: (@Composable (String, TaskDetailSection, (String) -> Unit, () -> Unit) -> Unit)? = null,
     canEditTask: (String) -> Boolean = { true },
     snackbarHost: @Composable () -> Unit = {},
-    onSplit: (() -> Unit)? = null,
     queueNavigation: (@Composable () -> Unit)? = null,
     queueContent: (@Composable ((String) -> Unit) -> Unit)? = null,
     /** Draws its own header, which must include the given settings button. */
@@ -160,7 +160,7 @@ fun InboxApp(
                 val ownHeader = queueList != null && queueContent == null && !settings && editor == null &&
                     state.loaded && !state.readFailed && !state.writeFailed && (selected == null || wide)
                 // The task's page and the task list bring their own headers.
-                if (!ownHeader && (selected == null || editor != null || settings)) TopAppBar(
+                if (!ownHeader && !(editor == null && settings && voiceSettings && voice != null) && (selected == null || editor != null || settings)) TopAppBar(
                     colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                     title = {
                         if (home) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -168,7 +168,6 @@ fun InboxApp(
                             Text(queueTitle ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                         } else Text(stringResource(when {
                             editor != null -> if (editor.key == InboxRepository.NEW_DRAFT) R.string.new_task else R.string.edit_task
-                            voiceSettings -> R.string.voice_settings
                             else -> R.string.settings
                         }), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                     },
@@ -181,11 +180,11 @@ fun InboxApp(
                 )
             },
         ) { insets ->
-            Row(Modifier.fillMaxSize().padding(insets).imePadding()) {
+            Row(Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets).imePadding()) {
                 if (sideNavigation) queueSideNavigation?.invoke()
                 Box(Modifier.weight(1f).fillMaxSize()) {
                 when {
-                    editor != null -> Editor(state, model, onSplit, canEdit, captureAudience, editorFocus, onSave = {
+                    editor != null -> Editor(state, model, canEdit, captureAudience, editorFocus, onSave = {
                         model.closeEditor(commit = true) {
                             if (onTaskSaved != null) onTaskSaved(it, editor.key == InboxRepository.NEW_DRAFT)
                             else feedback = HouseholdFeedback(System.nanoTime(), "file")
@@ -193,7 +192,7 @@ fun InboxApp(
                     }, Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxSize(), { editorFooterHeight = it })
                     settings && voiceSettings && voice != null -> VoiceSettings(voice,
                         onReview = { voiceAutoStart = false; showVoice = true },
-                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxWidth())
+                        modifier = Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxWidth(), onBack = back)
                     settings -> Settings(Modifier.align(Alignment.TopCenter).widthIn(max = 640.dp).fillMaxWidth(), queueTitle == null, appearance, onAppearance,
                         onWelcome = onWelcome, onAccount = onAccount, onReminders = onReminders, onRecovery = onRecovery, onVoiceSettings = voice?.let { { it.closeReview(); it.clearMessage(); voiceSettings = true } })
                     selected != null && (!wide || queueContent != null) -> detail(selected, Modifier.fillMaxSize())
@@ -293,19 +292,18 @@ private fun Queue(
                         onTap = { if (open == task.id) onOpen(task.id) else openId = task.id },
                         tapLabel = stringResource(if (open == task.id) R.string.task_row_action else R.string.task_open_here),
                         badges = if (state.drafts.none { it.key == task.id }) null else ({ Badge(stringResource(R.string.draft_available)) }),
-                        onAddNext = { onEdit(task.id, "next") },
-                        actions = { TextButton(onClick = { onOpen(task.id) }) { Text(stringResource(R.string.task_details)) } })
+                        onNext = { onEdit(task.id, "next") })
                 }
             }
         }
         Row(Modifier.onSizeChanged { onFooterHeight(with(density) { it.height.toDp() }) }
-            .padding(horizontal = 12.dp, vertical = if (compactNotice) 4.dp else 8.dp).fillMaxWidth().widthIn(max = 720.dp),
+            .padding(horizontal = 16.dp, vertical = if (compactNotice) 4.dp else 8.dp).fillMaxWidth().widthIn(max = 720.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             ActionIllustration(feedback)
             val shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)
             Surface(onClick = onType, enabled = canEdit && state.loaded && !state.working && !state.readFailed, shape = shape,
                 color = MaterialTheme.colorScheme.surfaceContainerLowest,
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                border = androidx.compose.foundation.BorderStroke(1.dp, controlEdge()),
                 modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("capture")) {
                 Row(Modifier.padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(painterResource(R.drawable.ic_plus), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
@@ -323,7 +321,7 @@ private fun Queue(
 
 /** Fields keep exactly what was typed. The stored description is composed from them only when one changes. */
 @Composable
-private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> Unit)?, canEdit: Boolean,
+private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
     captureAudience: (@Composable () -> Unit)?, focusOn: String,
     onSave: () -> Unit, modifier: Modifier, onFooterHeight: (androidx.compose.ui.unit.Dp) -> Unit) {
     val draft = state.editor ?: return
@@ -353,13 +351,27 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
         if (quickDate != null) model.changeDetails(withDue(draft.details!!, quickDate, quick.time))
     }
     LaunchedEffect(draft.key) { focus.requestFocus() }
-    Column(modifier) {
+    // The date read from the title is shown as chosen. Another choice takes the words out of the title and wins.
+    val shownDetails = draft.details?.let { if (quickDate == null) it else withDue(it, quickDate, quick.time) }
+    fun changeDetails(next: String) {
+        val value = org.json.JSONObject(next)
+        when {
+            quickDate == null -> model.changeDetails(next)
+            value.isNull("due") -> keepDate = true
+            value.getJSONObject("due").toString() == org.json.JSONObject(shownDetails!!).getJSONObject("due").toString() ->
+                model.changeDetails(value.put("due", org.json.JSONObject.NULL).toString())
+            else -> { model.change(title, description); model.changeDetails(next) }
+        }
+    }
+    Column(modifier.testTag(if (state.draftSaved) "draft-saved" else "draft-saving")) {
     Column(
-        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp).testTag("editor-content"),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = if (creating && captureAudience != null) 0.dp else 8.dp, bottom = 16.dp).testTag("editor-content"),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.writeFailed) ErrorNotice(R.string.write_failed, model::retry)
         if (creating) captureAudience?.invoke()
+        Column {
         OutlinedTextField(
             value = draft.title,
             onValueChange = { model.change(it, draft.description) },
@@ -372,9 +384,10 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
             modifier = Modifier.fillMaxWidth().then(if (focusOn !in listOf("next", "why")) Modifier.focusRequester(focus) else Modifier).testTag("title"),
         )
         if (found) QuickFound(quickDate, quick, zone) { keepDate = true }
+        }
         OutlinedTextField(value = brief.next, onValueChange = { change(brief.copy(next = it)) }, enabled = !state.working,
             label = { Text(stringResource(R.string.task_next)) }, placeholder = { Text(stringResource(R.string.task_next_hint)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
+            leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) },
             modifier = Modifier.fillMaxWidth().then(if (focusOn == "next") Modifier.focusRequester(focus) else Modifier).testTag("next-step"))
         OutlinedTextField(
             value = brief.why,
@@ -387,35 +400,22 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
             supportingText = fieldCount(draft.description, InboxLimits.DESCRIPTION) ?: { Text(stringResource(R.string.task_why_hint)) },
             modifier = Modifier.fillMaxWidth().then(if (focusOn == "why") Modifier.focusRequester(focus) else Modifier).testTag("description"),
         )
-        draft.details?.let {
-            TaskDateFields(R.string.task_when, it, creating, !state.working, onChange = model::changeDetails)
+        shownDetails?.let { details ->
+            Column {
+                TaskDateFields(R.string.when_due, details, !state.working, onChange = ::changeDetails)
+                if (creating && fi.bundo.data.SharedTaskDetails.expedited(org.json.JSONObject(details))) Text(stringResource(R.string.detail_priority_position),
+                    Modifier.testTag("placement-hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         OutlinedTextField(value = brief.links, onValueChange = { change(brief.copy(links = it)) }, enabled = !state.working,
             label = { Text(stringResource(R.string.task_links)) }, placeholder = { Text(stringResource(R.string.task_links_hint)) },
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None),
             modifier = Modifier.fillMaxWidth().testTag("links"))
-        if (draft.title.isBlank()) Text(stringResource(R.string.title_required), style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            stringResource(if (state.draftSaved) R.string.draft_saved else R.string.saving),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.testTag(if (state.draftSaved) "draft-saved" else "draft-saving"),
-        )
     }
     HorizontalDivider()
     val enabled = canEdit && !state.working && InboxLimits.valid(title, description)
-    val save: @Composable (Modifier) -> Unit = { buttonModifier ->
-        Button(onClick = { applyQuick(); onSave() }, enabled = enabled, modifier = buttonModifier.testTag("save")) { Text(stringResource(R.string.save)) }
-    }
-    val footerModifier = Modifier.onSizeChanged { onFooterHeight(with(density) { it.height.toDp() }) }.padding(horizontal = 16.dp, vertical = 10.dp)
-    if (onSplit != null) ActionPair(footerModifier.testTag("editor-actions"),
-        secondary = { buttonModifier ->
-            OutlinedButton(onClick = { applyQuick(); onSplit() }, enabled = enabled, modifier = buttonModifier.testTag("editor-split")) {
-                Text(stringResource(R.string.split_save_first), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
-        }, primary = save)
-    else save(footerModifier.fillMaxWidth().heightIn(min = 44.dp))
+    Button(onClick = { applyQuick(); onSave() }, enabled = enabled, modifier = Modifier.onSizeChanged { onFooterHeight(with(density) { it.height.toDp() }) }
+        .padding(horizontal = 16.dp, vertical = 10.dp).fillMaxWidth().heightIn(min = 44.dp).testTag("save")) { Text(stringResource(R.string.save)) }
     }
 }
 
@@ -462,7 +462,7 @@ internal fun TaskDetail(
     val canEdit = editable && !state.working
     LaunchedEffect(task.id) { scroll.scrollTo(0) }
     Column(modifier.fillMaxHeight()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
                 Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
             }
@@ -474,16 +474,15 @@ internal fun TaskDetail(
             IconAction(R.drawable.ic_pencil, stringResource(R.string.edit_task), { onEdit("title") }, Modifier.testTag("edit"), enabled = canEdit)
             Box {
                 IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.task_actions_menu), { menu = true }, Modifier.testTag("task-menu"))
-                androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                DropdownMenu(menu, { menu = false }) {
                     controls?.invoke(task.id, TaskDetailSection.MENU, onOpenTask) { menu = false }
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(stringResource(R.string.original_text)) },
-                        leadingIcon = { Icon(painterResource(R.drawable.ic_history), null, Modifier.size(20.dp)) },
-                        modifier = Modifier.testTag("task-menu-original"), onClick = { menu = false; original = true })
+                    MenuAction(R.string.original_text, R.drawable.ic_history, "task-menu-original") { menu = false; original = true }
+                    controls?.invoke(task.id, TaskDetailSection.MENU_END, onOpenTask) { menu = false }
                 }
             }
         }
         Column(Modifier.weight(1f).verticalScroll(scroll).testTag("task-detail-content")) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 20.dp).padding(top = 4.dp, bottom = 24.dp),
+            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(20.dp)) {
                 if (state.writeFailed) ErrorNotice(R.string.open_failed, onRetry)
                 Text(task.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
@@ -491,9 +490,10 @@ internal fun TaskDetail(
                 if (brief.why.isNotEmpty()) DetailSection(R.string.task_why) {
                     androidx.compose.foundation.text.selection.SelectionContainer { Text(brief.why, style = MaterialTheme.typography.bodyLarge) }
                 } else if (canEdit) AddRow(stringResource(R.string.task_add_why), { onEdit("why") }, Modifier.testTag("add-why"))
-                if (nextStep.isNotEmpty() || canEdit) DetailSection(R.string.task_next) {
-                    NextStep(nextStep, onClick = if (canEdit) ({ onEdit("next") }) else null)
-                }
+                // A checklist without a step of its own shows its steps below, not the first of them twice.
+                if (brief.next.isNotEmpty()) DetailSection(R.string.task_next) {
+                    NextStep(brief.next, onClick = if (canEdit) ({ onEdit("next") }) else null)
+                } else if (nextStep.isEmpty() && canEdit) NextStep("", onClick = { onEdit("next") })
                 if (links.isNotEmpty()) DetailSection(R.string.task_links) {
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
                     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -542,7 +542,7 @@ private fun Settings(modifier: Modifier, localOnly: Boolean, appearance: String,
     var choosingAppearance by rememberSaveable { mutableStateOf(false) }
     val appearances = listOf("system" to R.string.system_default, "light" to R.string.appearance_light, "dark" to R.string.appearance_dark)
     val choices = listOf("" to R.string.system_default, "fi" to R.string.finnish, "en" to R.string.english)
-    Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp)) {
         if (onAccount != null) SettingsNavigationRow(stringResource(R.string.family_account), onAccount,
             Modifier.testTag("account"), icon = lineIcon(R.drawable.ic_user))
         else if (onWelcome != null) SettingsNavigationRow(stringResource(R.string.welcome_setup), onWelcome,
@@ -553,18 +553,14 @@ private fun Settings(modifier: Modifier, localOnly: Boolean, appearance: String,
             Modifier.testTag("settings-reminders"), icon = lineIcon(R.drawable.ic_bell))
         if (onRecovery != null) SettingsNavigationRow(stringResource(R.string.account_recovery_details), onRecovery,
             Modifier.testTag("settings-recovery"), icon = lineIcon(R.drawable.ic_refresh_cw))
-        HorizontalDivider()
-        Text(stringResource(R.string.this_app), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.titleMedium)
+        SectionLabel(stringResource(R.string.this_app), Modifier.padding(top = 20.dp, bottom = 4.dp))
         SettingsNavigationRow(stringResource(R.string.language), { choosingLanguage = true }, Modifier.testTag("settings-language"),
             value = stringResource(choices.firstOrNull { it.first == language }?.second ?: R.string.system_default), drawing = R.drawable.ic_languages)
         SettingsNavigationRow(stringResource(R.string.appearance), { choosingAppearance = true }, Modifier.testTag("settings-appearance"),
             value = stringResource(appearances.firstOrNull { it.first == appearance }?.second ?: R.string.system_default), drawing = R.drawable.ic_sun_moon)
         MotionPreference()
-        HelpDisclosure(stringResource(R.string.about_settings)) {
-            Text(stringResource(R.string.language_hint))
-            Text(stringResource(R.string.motion_system_override))
-            if (localOnly) Text(stringResource(R.string.local_explanation))
-        }
+        if (localOnly) Text(stringResource(R.string.local_explanation), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (choosingLanguage) androidx.compose.material3.AlertDialog(onDismissRequest = { choosingLanguage = false },
         title = { Text(stringResource(R.string.language)) },
@@ -587,10 +583,12 @@ private fun Choices(selected: String, options: List<Pair<String, Int>>, onSelect
 
 /** An empty list is good news, so Bun gets to rest. */
 @Composable
-internal fun QueueEmptyState(filtered: Boolean = false) {
-    if (filtered) {
-        Text(stringResource(R.string.queue_empty_filtered), Modifier.fillMaxWidth().padding(24.dp).testTag("queue-empty"),
-            style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun QueueEmptyState(onShowAll: (() -> Unit)? = null) {
+    if (onShowAll != null) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 24.dp).testTag("queue-empty")) {
+            Text(stringResource(R.string.queue_empty_filtered), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = onShowAll, modifier = Modifier.offset(x = (-10).dp).testTag("queue-show-all")) { Text(stringResource(R.string.queue_show_all)) }
+        }
         return
     }
     Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp).testTag("queue-empty"),

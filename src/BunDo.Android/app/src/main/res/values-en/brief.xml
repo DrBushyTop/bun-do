@@ -12,7 +12,6 @@
     <string name="task_add_why">Add why this matters</string>
     <string name="task_add_next">Add the next step</string>
     <string name="task_open_link">Open %1$s</string>
-    <string name="task_when">When</string>
     <string name="task_move_when">Move</string>
     <string name="task_details">Details</string>
     <string name="task_done">Done</string>
@@ -28,25 +27,23 @@
         <item quantity="other">Moved %1$d times</item>
     </plurals>
     <string name="decide_title">What now?</string>
-    <string name="decide_body">Pick a real day, make the first step smaller, or let it go.</string>
     <plurals name="due_late">
         <item quantity="one">%1$d day late</item>
         <item quantity="other">%1$d days late</item>
     </plurals>
     <string name="due_yesterday">Yesterday</string>
-    <string name="quick_keep">Keep the date in the title</string>
-    <string name="when_due">Do it on</string>
-    <string name="when_hide">Hide for a while</string>
-    <string name="when_hide_hint">Off the list until then. Days start at 9:00.</string>
-    <string name="when_hour">1 hour</string>
-    <string name="when_clear">Clear</string>
+    <string name="quick_keep">Keep in title</string>
+    <string name="when_due">Due date</string>
+    <string name="when_hide">Hide until</string>
+    <string name="when_hide_hint">Keeps the due date. Returns at 9:00 on the chosen day.</string>
+    <string name="when_hour">In 1 hour</string>
+    <string name="when_clear">No date</string>
     <string name="when_time">Time</string>
     <string name="when_week">Next week</string>
     <string name="when_choose">Choose a day</string>
     <string name="when_show_now">Show it now</string>
     <string name="when_repeat">Repeat</string>
     <string name="when_repeat_off">Never</string>
-    <string name="when_repeat_text">What future tasks say</string>
     <string name="when_hidden">Hidden until then.</string>
     <string name="task_cancelled_short">Not needed.</string>
     <string name="when_moved">Moved to %1$s.</string>
@@ -55,4 +52,11 @@
     <string name="appearance_dark">Dark</string>
     <string name="queue_rest">Nothing is waiting.</string>
     <string name="queue_rest_hint">Add a task when something comes to mind.</string>
+    <string name="queue_show_all">Show all</string>
+    <string name="when_pick">Choose</string>
+    <string name="voice_discard_type">Discard and type</string>
+    <string name="lists_no_items">No items yet</string>
+    <string name="account_recovery_check">Some saved work couldn’t be opened. Check Saved work and recovery.</string>
+    <string name="when_repeat_text">What future tasks say</string>
+    <string name="account_recovery_failed">Some saved work couldn’t be opened.</string>
 </resources>

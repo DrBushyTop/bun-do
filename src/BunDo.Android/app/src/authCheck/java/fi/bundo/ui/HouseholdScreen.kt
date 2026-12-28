@@ -50,19 +50,21 @@ fun HouseholdScreen(account: AccountData, signIn: SignInModel, onSetup: () -> Un
     BackHandler { if (model.current != null) model.back() else onClose() }
     val home = model.current
     Scaffold(topBar = {
-        TopAppBar(title = { Text(home?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.households_title),
+        TopAppBar(title = { Text(home?.name?.takeIf { it.isNotBlank() } ?: stringResource(R.string.family_members_invites),
             maxLines = 1, overflow = TextOverflow.Ellipsis) },
             navigationIcon = { BackAction({ if (home != null) model.back() else onClose() }, label = R.string.household_back) }, actions = { TextButton(onClick = model::refresh, enabled = !model.busy) {
                 Text(stringResource(R.string.household_refresh))
             } })
     }, modifier = Modifier.semantics { testTagsAsResourceId = true }) { padding ->
         Column(Modifier.padding(padding).fillMaxSize().imePadding().verticalScroll(rememberScrollState())
-            .padding(24.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            .padding(horizontal = 16.dp, vertical = 8.dp).widthIn(max = 640.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (account.registrationId == null) Text(stringResource(R.string.household_sign_in_required))
             if (model.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (model.failure.isNotEmpty()) Text(stringResource(householdError(model.failure)),
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("household-error"))
+            val note = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("household-error")
+            if (model.failure.isNotEmpty()) householdError(model.failure).let { error ->
+                if (error == R.string.household_unavailable) ConnectionNote(stringResource(error), note)
+                else Text(stringResource(error), color = MaterialTheme.colorScheme.error, modifier = note)
+            }
             if (home == null) {
                 model.homes.forEach { item ->
                     OutlinedButton(onClick = { model.open(item) }, enabled = !model.busy, modifier = Modifier.fillMaxWidth()) {
@@ -100,7 +102,7 @@ fun HouseholdScreen(account: AccountData, signIn: SignInModel, onSetup: () -> Un
                     HelpDisclosure(stringResource(R.string.about_family_tasks)) {
                         Text(stringResource(R.string.household_inbox_separate), style = MaterialTheme.typography.bodyMedium)
                     }
-                    Text(stringResource(R.string.household_members), style = MaterialTheme.typography.titleLarge)
+                    SectionLabel(stringResource(R.string.household_members))
                     home.members.forEach { member ->
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val label = if (member.id == home.me) stringResource(R.string.household_you)

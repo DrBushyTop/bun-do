@@ -23,20 +23,23 @@ import java.time.Instant
 internal fun SharedWhenSheet(task: JSONObject, details: String, membership: JSONObject?, enabled: Boolean, onDetails: (String, Boolean) -> Unit,
     onAction: (SharedTaskAction) -> Unit, onRepeat: (String, String?) -> Unit, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 24.dp).testTag("when-sheet"),
+        containerColor = if (darkTheme()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
+        Column(Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("when-sheet"),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(task.getString("title"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
             var chosen by remember { mutableStateOf(false) }
-            TaskDateFields(R.string.when_due, details, creating = false, enabled = enabled, placement = false, onDate = { chosen = true }) { onDetails(it, chosen) }
+            // A repeat is saved on its own. Until then the rest waits, so that one tap cannot lose what was written.
+            var repeating by remember { mutableStateOf(false) }
+            val ready = enabled && !repeating
+            TaskDateFields(R.string.when_due, details, ready, onDate = { chosen = true }) { onDetails(it, chosen) }
             DetailSection(R.string.when_hide) {
                 val hidden = task.nullableString("snoozedUntil")?.let { Instant.parse(it) > Instant.now() } == true
                 Text(stringResource(R.string.when_hide_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (hidden) OutlinedButton(enabled = enabled, modifier = Modifier.testTag("task-unsnooze"),
+                if (hidden) OutlinedButton(enabled = ready, modifier = Modifier.testTag("task-unsnooze"),
                     onClick = { onAction(SharedTaskAction("ClearSnooze", task.toString())) }) { Text(stringResource(R.string.when_show_now)) }
-                SharedSnoozePresets(task, membership, enabled, onAction)
+                SharedSnoozePresets(task, membership, ready, onAction)
             }
-            if (task.isNull("parentId")) DetailSection(R.string.when_repeat) { SharedRepeatControls(task, membership, enabled, onRepeat) }
+            if (task.isNull("parentId")) DetailSection(R.string.when_repeat) { SharedRepeatControls(task, membership, enabled, { repeating = it }, onRepeat) }
         }
     }
 }

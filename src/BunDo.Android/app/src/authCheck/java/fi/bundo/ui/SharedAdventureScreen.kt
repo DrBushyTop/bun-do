@@ -4,13 +4,16 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -24,8 +27,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import fi.bundo.R
@@ -50,11 +52,13 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
     fun action(name: String) = JSONObject().put("action", name).put("adventureId", active!!.id).put("version", active.version)
     val refreshLabel = stringResource(R.string.refresh_adventures)
     RefreshPage(refreshLabel, refreshing, allowed && !busy, onRefresh, Modifier.testTag("adventure-page")) {
-    Column(Modifier.fillMaxSize().widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(24.dp).testTag("adventure-screen"),
+    Column(Modifier.fillMaxSize().widthIn(max = 640.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp).testTag("adventure-screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
         RefreshHeading(stringResource(R.string.adventure_title), refreshLabel, allowed && !busy && !refreshing, onRefresh)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("adventure-busy"))
-        if (failed) Text(stringResource(R.string.adventure_failed), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("adventure-error"))
+        // An open dialog shows its own failure beside the button that failed.
+        val covered = preview != null && active == null || edit
+        if (failed && !covered) ConnectionNote(stringResource(R.string.adventure_failed), Modifier.testTag("adventure-error"))
         if (!allowed) Text(stringResource(R.string.adventure_unavailable))
         if (active != null) {
             AdventureArtwork(active.artwork, active)
@@ -68,11 +72,14 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
                 Text(stringResource(R.string.adventure_complete), style = MaterialTheme.typography.titleMedium)
             }
             AdventurePhases(active.draft, snapshot.tasks, tasks, onOpen)
-            OutlinedButton(onClick = { edit = true }, enabled = allowed && !busy, modifier = Modifier.testTag("adventure-edit")) { Text(stringResource(R.string.adventure_edit)) }
-            if (snapshot.complete) Button(onClick = { onAction(action("dismiss")) }, enabled = allowed && !busy,
-                modifier = Modifier.testTag("adventure-dismiss")) { Text(stringResource(R.string.adventure_dismiss)) }
-            if (!snapshot.complete) Button(onClick = { finish = true }, enabled = allowed && !busy, modifier = Modifier.testTag("adventure-finish")) { Text(stringResource(R.string.adventure_finish)) }
-            TextButton(onClick = { leave = true }, enabled = allowed && !busy, modifier = Modifier.testTag("adventure-leave")) { Text(stringResource(R.string.adventure_leave)) }
+            ActionPair(secondary = { modifier ->
+                OutlinedButton(onClick = { edit = true }, enabled = allowed && !busy, modifier = modifier.testTag("adventure-edit")) { Text(stringResource(R.string.adventure_edit)) }
+            }) { modifier ->
+                if (snapshot.complete) Button(onClick = { onAction(action("dismiss")) }, enabled = allowed && !busy,
+                    modifier = modifier.testTag("adventure-dismiss")) { Text(stringResource(R.string.adventure_dismiss)) }
+                else Button(onClick = { finish = true }, enabled = allowed && !busy, modifier = modifier.testTag("adventure-finish")) { Text(stringResource(R.string.adventure_finish)) }
+            }
+            TextButton(onClick = { leave = true }, enabled = allowed && !busy, modifier = Modifier.fillMaxWidth().testTag("adventure-leave")) { Text(stringResource(R.string.adventure_leave)) }
         } else if (snapshot?.creation != null) {
             Text(stringResource(R.string.guided_pending))
         } else {
@@ -82,13 +89,13 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
             }
             if (status == "READY") Text(stringResource(R.string.adventure_intro))
             if (status == "READY") for (choice in snapshot!!.proposals) {
-                ElevatedCard(onClick = { preview = choice }, modifier = Modifier.fillMaxWidth().testTag("adventure-proposal-${choice.id}")) {
+                BunCard(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(role = Role.Button) { preview = choice }.testTag("adventure-proposal-${choice.id}")) {
                     AdventureArtwork(choice.artwork, choice)
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(choice.draft.title, style = MaterialTheme.typography.titleLarge)
+                        Text(choice.draft.title, style = MaterialTheme.typography.titleMedium)
                         if (choice.draft.flavor.isNotEmpty()) Text(choice.draft.flavor)
                         Text(pluralStringResource(R.plurals.adventure_task_count, choice.draft.phases.size, choice.draft.phases.size))
-                        Text(stringResource(R.string.adventure_preview), color = MaterialTheme.colorScheme.primary)
+                        Text(stringResource(R.string.adventure_preview), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     }
                 }
             } else if (!busy && !(snapshot == null && refreshing)) Text(stringResource(when (status) {
@@ -105,7 +112,7 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
         HelpDisclosure(stringResource(R.string.adventure_how)) {
             Text(stringResource(R.string.adventure_how_body))
         }
-        if (failed || status == "FAILED" || status == "EXPIRED") OutlinedButton(onClick = {
+        if (failed && !covered || status == "FAILED" || status == "EXPIRED") OutlinedButton(onClick = {
             if (status == "FAILED") onAction(JSONObject().put("action", "retry").put("batchId", snapshot?.batchId)) else onRefresh()
         }, enabled = allowed && !busy && !refreshing, modifier = Modifier.testTag("adventure-retry")) {
             Text(stringResource(R.string.adventure_retry))
@@ -120,9 +127,10 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
                 Text(stringResource(R.string.adventure_accept_hint))
                 AdventureRequestFeedback(busy, failed)
                 if (status != "READY") Text(stringResource(R.string.adventure_expired))
-                Button(onClick = { onAction(JSONObject().put("action", "accept").put("batchId", snapshot!!.batchId).put("proposalId", preview!!.id)) },
-                    enabled = allowed && !busy && status == "READY", modifier = Modifier.testTag("adventure-accept")) { Text(stringResource(if (failed) R.string.adventure_retry else R.string.adventure_accept)) }
-                TextButton(onClick = { preview = null }) { Text(stringResource(R.string.adventure_not_now)) }
+                ActionPair(secondary = { modifier -> OutlinedButton(onClick = { preview = null }, modifier = modifier) { Text(stringResource(R.string.adventure_not_now)) } }) { modifier ->
+                    Button(onClick = { onAction(JSONObject().put("action", "accept").put("batchId", snapshot!!.batchId).put("proposalId", preview!!.id)) },
+                        enabled = allowed && !busy && status == "READY", modifier = modifier.testTag("adventure-accept")) { Text(stringResource(if (failed) R.string.adventure_retry else R.string.adventure_accept)) }
+                }
             }
         }
     }
@@ -209,21 +217,24 @@ private fun AdventureEditor(active: AdventureChoice, tasks: Map<String, JSONObje
                     fun update(value: AdventurePhase) { draft = draft.copy(phases = draft.phases.toMutableList().apply { set(index, value) }) }
                     OutlinedTextField(phase.name, { update(phase.copy(name = it)) }, label = { Text(stringResource(R.string.adventure_phase_name)) },
                         modifier = Modifier.fillMaxWidth().testTag("adventure-phase-name-$index"))
+                    SectionLabel(stringResource(R.string.guided_difficulty))
                     ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
                         Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.testTag("adventure-stars-$index-$stars"), phase.stars == stars) } }
                     OutlinedTextField(phase.minutes.takeIf { it > 0 }?.toString().orEmpty(), { update(phase.copy(minutes = it.toIntOrNull() ?: 0)) },
                         label = { Text(stringResource(R.string.adventure_minutes)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                     Text(tasks[phase.rootId]?.getString("title") ?: stringResource(R.string.adventure_source_unavailable))
-                    OutlinedButton(onClick = { replacement = index }, modifier = Modifier.testTag("adventure-replace-$index")) { Text(stringResource(R.string.adventure_replace)) }
-                    OutlinedButton(onClick = { draft = draft.copy(phases = draft.phases.filterIndexed { i, _ -> i != index }) }, modifier = Modifier.testTag("adventure-remove-$index")) { Text(stringResource(R.string.adventure_remove)) }
+                    ActionPair(secondary = { modifier ->
+                        OutlinedButton(onClick = { draft = draft.copy(phases = draft.phases.filterIndexed { i, _ -> i != index }) }, modifier = modifier.testTag("adventure-remove-$index")) { Text(stringResource(R.string.adventure_remove)) }
+                    }) { modifier -> OutlinedButton(onClick = { replacement = index }, modifier = modifier.testTag("adventure-replace-$index")) { Text(stringResource(R.string.adventure_replace)) } }
                     HorizontalDivider()
                 }
                 val valid = runCatching { AdventureDraft.read(draft.json(), true) }.isSuccess
                 if (!valid) Text(stringResource(R.string.adventure_edit_invalid), color = MaterialTheme.colorScheme.error)
                 if (draft.phases.isEmpty()) Text(stringResource(R.string.adventure_no_roots))
                 AdventureRequestFeedback(busy, failed)
-                Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave(draft) }, enabled = allowed && valid, modifier = Modifier.testTag("adventure-save")) { Text(stringResource(if (failed) R.string.adventure_retry else R.string.adventure_save)) }
-                TextButton(onClick = onBack) { Text(stringResource(R.string.adventure_not_now)) }
+                ActionPair(secondary = { modifier -> OutlinedButton(onClick = onBack, modifier = modifier) { Text(stringResource(R.string.adventure_not_now)) } }) { modifier ->
+                    Button(onClick = { focus.clearFocus(); keyboard?.hide(); onSave(draft) }, enabled = allowed && valid, modifier = modifier.testTag("adventure-save")) { Text(stringResource(if (failed) R.string.adventure_retry else R.string.adventure_save)) }
+                }
             }
         }
     }
@@ -255,8 +266,7 @@ private fun AdventureBow(id: String, acknowledge: suspend (String) -> Boolean) {
 @Composable
 private fun AdventureRequestFeedback(busy: Boolean, failed: Boolean) {
     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth().testTag("adventure-dialog-busy"))
-    if (failed) Text(stringResource(R.string.adventure_failed), color = MaterialTheme.colorScheme.error,
-        modifier = Modifier.testTag("adventure-dialog-error"))
+    if (failed) ConnectionNote(stringResource(R.string.adventure_failed), Modifier.testTag("adventure-dialog-error"))
 }
 
 @Composable

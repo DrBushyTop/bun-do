@@ -1,6 +1,6 @@
 <resources>
     <string name="legacy_audio_title">Recordings from before the update</string>
-    <string name="legacy_audio_explanation">These recordings were saved before sign-in was added. Recover a recording to continue working with it. It will not be added to a household automatically.</string>
+    <string name="legacy_audio_explanation">These recordings were saved before sign-in was added. Recover a recording to continue working with it. It will not be shared with the family automatically.</string>
     <string name="legacy_audio_recover">Recover recording</string>
     <string name="legacy_audio_failed">The action did not finish. Try again.</string>
     <string name="legacy_audio_unreadable">The audio file is missing or unreadable. You can delete this entry.</string>

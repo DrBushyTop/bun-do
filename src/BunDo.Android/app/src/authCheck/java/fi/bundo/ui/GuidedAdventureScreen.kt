@@ -36,12 +36,12 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
     var recording by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().widthIn(max = 640.dp).verticalScroll(rememberScrollState()).imePadding().padding(24.dp)
+    Column(Modifier.fillMaxSize().widthIn(max = 640.dp)) {
+    PageHeader(stringResource(R.string.guided_title), onBack, label = R.string.guided_back)
+    Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 8.dp)
         .testTag("adventure-creator"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        BackAction(onBack, Modifier.offset(x = (-12).dp), label = R.string.guided_back)
-        Text(stringResource(R.string.guided_title), style = MaterialTheme.typography.headlineSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (failed) Text(stringResource(R.string.guided_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("guided-error"))
+        if (failed) ConnectionNote(stringResource(R.string.guided_error), Modifier.testTag("guided-error"))
         if (creation?.stage == "ENDED") {
             Text(stringResource(R.string.guided_ended), modifier = Modifier.testTag("guided-ended"))
             Button(onClick = onDiscard) { Text(stringResource(R.string.guided_acknowledge)) }
@@ -63,7 +63,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                     label = { Text(stringResource(R.string.guided_task)) }, modifier = Modifier.fillMaxWidth().testTag("guided-task-$index"))
                 else Text(tasks[phase.rootId]?.optString("title") ?: stringResource(R.string.adventure_source_unavailable))
                 OutlinedTextField(phase.name, { update(phase.copy(name = it)) }, label = { Text(stringResource(R.string.adventure_phase_name)) }, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(R.string.guided_difficulty), style = MaterialTheme.typography.labelLarge)
+                SectionLabel(stringResource(R.string.guided_difficulty))
                 ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
                     val label = stringResource(R.string.guided_stars, stars)
                     Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.semantics { contentDescription = label }, phase.stars == stars) } }
@@ -73,15 +73,15 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                     keyboard?.hide(); focus.clearFocus(force = true)
                     draft = draft!!.copy(phases = draft!!.phases.filterIndexed { i, _ -> i != index })
                 },
-                    modifier = Modifier.testTag("guided-remove-$index")) { Text(stringResource(R.string.guided_remove)) }
+                    modifier = Modifier.offset(x = (-10).dp).testTag("guided-remove-$index")) { Text(stringResource(R.string.guided_remove)) }
                 HorizontalDivider()
             }
             Text(stringResource(R.string.adventure_estimate_hint), style = MaterialTheme.typography.bodySmall)
             val valid = runCatching { GuidedDraft.read(draft!!.json()) }.isSuccess
             if (!valid) Text(stringResource(R.string.guided_invalid), color = MaterialTheme.colorScheme.error)
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); onApprove(draft!!) }, enabled = !busy && canStart && valid,
-                modifier = Modifier.testTag("guided-approve")) { Text(stringResource(R.string.guided_approve)) }
-            TextButton(onClick = onDiscard, enabled = !busy) { Text(stringResource(R.string.guided_discard)) }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("guided-approve")) { Text(stringResource(R.string.guided_approve)) }
+            TextButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(R.string.guided_discard)) }
         } else {
             val invalidOutcome = outcome.isNotEmpty() && (outcome.isBlank() || outcome.length > 1000 || outcome.any(Char::isISOControl))
             val invalidTime = minutes.isNotEmpty() && minutes.toIntOrNull() !in 1..1440
@@ -103,7 +103,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                     SettingChoiceRow(idea, outcome == idea, { outcome = idea }, Modifier.testTag("guided-idea-$index"), enabled = !busy)
                 } }
             }
-            Text(stringResource(R.string.guided_time), style = MaterialTheme.typography.titleMedium)
+            SectionLabel(stringResource(R.string.guided_time))
             ChoiceRow(Modifier.selectableGroup()) {
                 for (preset in listOf("15", "30", "60", "")) Choice(
                     if (preset.isEmpty()) stringResource(R.string.guided_no_limit) else stringResource(R.string.guided_minutes_preset, preset),
@@ -119,6 +119,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                 Text(stringResource(R.string.guided_plan))
             }
         }
+    }
     }
     if (recording && voice != null) VoiceSheet(voice,
         onDismiss = { recording = false }, onType = { recording = false }, onSaved = {},

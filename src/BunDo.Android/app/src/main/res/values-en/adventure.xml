@@ -1,6 +1,6 @@
 <resources>
     <string name="adventure_title">Adventure</string>
-    <string name="adventure_intro">Choose a little adventure from the tasks already in your family’s queue.</string>
+    <string name="adventure_intro">Choose a little adventure from the tasks already on your family’s list.</string>
     <string name="adventure_open">Our adventure</string>
     <string name="adventure_preview">Preview tasks</string>
     <plurals name="adventure_task_count"><item quantity="one">%1$d main task</item><item quantity="other">%1$d main tasks</item></plurals>

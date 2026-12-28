@@ -244,13 +244,13 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("title").performTextInput("Collect parcel")
         compose.onNodeWithTag("due-tomorrow").performScrollTo().performClick()
         compose.onNodeWithTag("task-urgent").performScrollTo().performClick()
-        compose.onNodeWithTag("placement-hint").performScrollTo().assertTextEquals("Added after the urgent and soon-due tasks at the front of the queue.")
+        compose.onNodeWithTag("placement-hint").performScrollTo().assertTextEquals("Added near the top, after other urgent tasks.")
         screenshot("details-en-placement")
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(5_000) {
             runBlocking { data.database.shared().intents(state.scope).any { it.kind == "CreateTask" } }
         }
-        compose.onNodeWithText("Saved among urgent and soon-due tasks.").assertExists()
+        compose.onNodeWithText("Saved near the top of the list.").assertExists()
         val intent = runBlocking { data.database.shared().intents(state.scope).first { it.kind == "CreateTask" } }
         assertTrue(JSONObject(intent.details!!).getBoolean("urgent"))
         assertEquals("DATE_ONLY", JSONObject(intent.details).getJSONObject("due").getString("kind"))
@@ -290,7 +290,7 @@ class SharedTaskUiTest {
         runBlocking { repository.commit(repository.draft(id).copy(description = "Offline edit")) }
         compose.openTask("Vie paperit kierrätykseen")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-last-change").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("task-last-change").assertTextContains("Local change, Alice", substring = true)
+        compose.onNodeWithTag("task-last-change").assertTextContains("not synced yet", substring = true)
         runBlocking {
             val row = data.database.shared().task(state.scope, id)!!
             val task = JSONObject(row.snapshot)
@@ -372,11 +372,13 @@ class SharedTaskUiTest {
         compose.onNodeWithText("Vie paperit kierrätykseen").assertDoesNotExist()
     }
 
-    @Test fun newTaskOffersSplitAfterLocalSave() {
+    @Test fun newTaskCanBeSplitRightAfterLocalSave() {
         val (data, state) = fixture("en", "light")
         compose.onNodeWithTag("capture").performClick()
         compose.onNodeWithTag("title").performTextInput("Prepare kitchen")
-        compose.onNodeWithTag("editor-split").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.openTask("Prepare kitchen")
+        compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("split-instructions").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("split-instructions").performScrollTo().assertExists()
         val intents = runBlocking { data.database.shared().intents(state.scope) }
@@ -395,15 +397,12 @@ class SharedTaskUiTest {
         screenshot("capture-header-$suffix.png")
         compose.onNodeWithTag("capture").performClick()
         compose.onNodeWithTag("save").assertIsNotEnabled()
-        compose.onNodeWithTag("editor-split").assertIsNotEnabled()
         compose.onNodeWithTag("title").performTextReplacement("Fast save")
         hideKeyboard()
         compose.onNodeWithTag("save").assertIsDisplayed()
-        compose.onNodeWithTag("editor-split").assertIsDisplayed()
-        assertActionPair("editor-actions", "editor-split", "save", scale)
         screenshot("capture-editor-$suffix.png")
         val saveBounds = compose.onNodeWithTag("save").getUnclippedBoundsInRoot()
-        compose.onNodeWithTag("placement-hint").performScrollTo()
+        compose.onNodeWithTag("task-urgent").performScrollTo()
         assertEquals(saveBounds, compose.onNodeWithTag("save").getUnclippedBoundsInRoot())
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
@@ -415,12 +414,14 @@ class SharedTaskUiTest {
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("title").performTextReplacement(if (language == "fi") "Korjaa pyörä" else "Fix the bike")
         hideKeyboard()
-        compose.onNodeWithTag("editor-split").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.openTask(if (language == "fi") "Korjaa pyörä" else "Fix the bike")
+        compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("checklist-save").fetchSemanticsNodes().isNotEmpty() }
         assertEquals(listOf("CreateTask", "CreateTask"), runBlocking { data.database.shared().intents(state.scope).map { it.kind } })
         compose.onNodeWithTag("checklist-save").assertIsNotEnabled()
         compose.onNodeWithTag("split-actions").performScrollTo()
-        assertActionPair("split-actions", "split-dictate", "split-generate", scale)
+        assertActionPair("split-actions", "split-dictate", "split-generate")
         compose.onAllNodesWithText(if (language == "fi") "Yksi vaihe riville" else "One step per line").assertCountEquals(1)
         screenshot("capture-phases-$suffix.png")
         val phaseSave = compose.onNodeWithTag("checklist-save").getUnclippedBoundsInRoot()
@@ -434,13 +435,13 @@ class SharedTaskUiTest {
             runBlocking { data.database.shared().intents(state.scope).single { it.kind == "SplitTask" }.description })
     }
 
-    private fun assertActionPair(container: String, first: String, second: String, scale: Float) {
+    /** Side by side in equal halves, or stacked at full width. Never uneven. */
+    private fun assertActionPair(container: String, first: String, second: String) {
         val bounds = compose.onNodeWithTag(container).getUnclippedBoundsInRoot()
-        val width = (bounds.right - bounds.left).value
         val a = compose.onNodeWithTag(first).getUnclippedBoundsInRoot()
         val b = compose.onNodeWithTag(second).getUnclippedBoundsInRoot()
-        if (width < 320f || width < 600f && scale > 1.3f) assertTrue(b.top >= a.bottom)
-        else { assertEquals(a.top, b.top); assertTrue(b.left > a.right); assertEquals(a.bottom - a.top, b.bottom - b.top) }
+        if (b.top >= a.bottom) for (item in listOf(a, b)) assertEquals((bounds.right - bounds.left).value, (item.right - item.left).value, 1f)
+        else { assertEquals(a.top, b.top); assertTrue(b.left > a.right); assertEquals((a.right - a.left).value, (b.right - b.left).value, 1f) }
     }
 
     private fun hideKeyboard() {
@@ -520,8 +521,8 @@ class SharedTaskUiTest {
         val (data, state) = fixture("fi", "light")
         compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-claim").performScrollTo().performClick()
-        compose.waitUntil(10_000) { compose.onAllNodesWithText("Alice tekee tätä").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Alice tekee tätä").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Alice tekee tätä").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("Alice tekee tätä").performScrollTo().assertIsDisplayed()
         screenshot("tasks-fi-light.png")
         compose.onNodeWithTag("task-complete").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("task-reopen").fetchSemanticsNodes().isNotEmpty() }
@@ -765,7 +766,7 @@ class SharedTaskUiTest {
             var handle: android.view.accessibility.AccessibilityNodeInfo? = null
             compose.waitUntil(10_000) { handle = find(automation.rootInActiveWindow); handle != null }
             assertTrue(handle!!.contentDescription.toString().contains("Järjestä hylly"))
-            val move = handle!!.actionList.single { it.label?.toString() == "Move up" }
+            val move = handle!!.actionList.single { it.label?.toString() == "Up in the list" }
             assertTrue(handle!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
             assertTrue(handle!!.performAction(move.id))
             compose.waitUntil(5000) { runBlocking { repository.taskStates.first().first().getString("id") == ids[1] } }

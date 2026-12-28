@@ -2,15 +2,15 @@
     <string name="guided_back">Back</string>
     <string name="guided_title">Plan an adventure</string>
     <string name="guided_error">We could not finish this step. Your changes are safe. Check your connection and try again.</string>
-    <string name="guided_pending">Adding the approved tasks. The adventure starts only when they have reached the family queue.</string>
+    <string name="guided_pending">Adding the approved tasks. The adventure starts only when they have reached the family list.</string>
     <string name="guided_resume">Continue starting</string>
     <string name="guided_other_device">Continue on the device that approved this plan, or end this attempt below.</string>
     <string name="guided_cancel">End this attempt</string>
-    <string name="guided_cancel_hint">Ends this start attempt for the family. Tasks already added or waiting to sync stay in the queue.</string>
+    <string name="guided_cancel_hint">Ends this start attempt for the family. Tasks already added or waiting to sync stay on the list.</string>
     <string name="guided_review_hint">Make this your own. Only the new tasks you keep will be added. Existing tasks stay unchanged.</string>
     <string name="guided_name">Adventure name</string>
     <string name="guided_new_task">New task</string>
-    <string name="guided_existing_task">Already in your queue</string>
+    <string name="guided_existing_task">Already on your list</string>
     <string name="guided_task">Task</string>
     <string name="guided_remove">Leave out</string>
     <string name="guided_invalid">Keep at least one task. Check names and estimates before starting.</string>
@@ -18,9 +18,9 @@
     <string name="guided_discard">Discard draft</string>
     <string name="guided_outcome">What would you like to get done?</string>
     <string name="guided_time">Time available, optional</string>
-    <string name="guided_preview_hint">Bun will suggest a draft. Nothing enters the queue until you approve it.</string>
+    <string name="guided_preview_hint">Bun will suggest a draft. Nothing is added to the list until you approve it.</string>
     <string name="guided_plan">Preview plan</string>
-    <string name="guided_ended">This start attempt has ended. Tasks already added or waiting to sync stay in your queue.</string>
+    <string name="guided_ended">This start attempt has ended. Tasks already added or waiting to sync stay on your list.</string>
     <string name="guided_acknowledge">Got it</string>
     <string name="guided_difficulty">Estimated difficulty</string>
     <string name="guided_stars">Estimated difficulty: %1$d of 3 stars</string>
@@ -30,6 +30,6 @@
     <string name="guided_use_recording">Use for adventure</string>
     <string name="guided_ideas">Suggest ideas</string>
     <string name="guided_ideas_refresh">Suggest other ideas</string>
-    <string name="guided_ideas_hint">AI uses your family\'s tasks and recent history. Nothing is added yet.</string>
+    <string name="guided_ideas_hint">AI uses your family\'s tasks and recent history.</string>
     <string name="guided_custom_minutes">Custom minutes</string>
 </resources>

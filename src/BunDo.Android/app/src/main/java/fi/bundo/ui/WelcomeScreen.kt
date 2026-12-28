@@ -111,7 +111,7 @@ internal fun WelcomeScreen(
                                 else stringResource(R.string.identity_choose, choice),
                                 "welcome-sign-in-${choice.lowercase()}", !busy) { actions.signIn(choice.ifEmpty { null }) }
                         }
-                        TextButton(onClick = actions.accountHelp, enabled = !busy) { Text(stringResource(R.string.welcome_sign_in_help)) }
+                        TextButton(onClick = actions.accountHelp, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(R.string.welcome_sign_in_help)) }
                     }
                     progress.step == WelcomeStep.START -> {
                         Text(stringResource(R.string.welcome_body))
@@ -193,7 +193,7 @@ internal fun WelcomeScreen(
                                 Text(stringResource(R.string.welcome_wait_hint))
                             } else if (!busy) Text(stringResource(R.string.welcome_invitation_unavailable))
                             WelcomeButton(stringResource(R.string.welcome_check), "welcome-refresh", !busy, actions.refresh)
-                            if (pending == null) TextButton(onClick = actions.join, enabled = !busy) {
+                            if (pending == null) TextButton(onClick = actions.join, modifier = Modifier.fillMaxWidth(), enabled = !busy) {
                                 Text(stringResource(R.string.welcome_new_invitation))
                             }
                         }

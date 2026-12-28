@@ -12,7 +12,6 @@
     <string name="split_step">Step %1$d</string>
     <string name="split_manual">Write steps myself</string>
     <string name="split_invalid">Select 1–16 different steps. Each needs a short title.</string>
-    <string name="split_save_first">Save and choose steps</string>
     <string name="split_cancel">Cancel suggestions</string>
     <string name="split_online_notice">AI uses this task and your instructions online. You review the steps before adding them.</string>
 </resources>

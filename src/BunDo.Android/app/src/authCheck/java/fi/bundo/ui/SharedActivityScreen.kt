@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -28,28 +27,26 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
     val snapshot = remember(progress) { progress?.let(::JSONObject) }
     val locale = LocalConfiguration.current.locales[0]
     val zone = snapshot?.getJSONObject("statistics")?.getString("zoneId")?.let(ZoneId::of)
-    val date = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale).withZone(zone)
     val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
     val fullDate = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
     val events = snapshot?.getJSONArray("activity")
     val refreshLabel = stringResource(R.string.refresh_activity)
     RefreshPage(refreshLabel, refreshing, allowed, onRefresh, Modifier.testTag("activity-page")) {
     LazyColumn(Modifier.fillMaxSize().testTag("activity-feed"),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)) {
+        contentPadding = PaddingValues(vertical = 8.dp)) {
         item {
-            RefreshHeading(stringResource(R.string.progress_activity), refreshLabel, allowed && !refreshing, onRefresh)
-            if (failed) Text(stringResource(R.string.journey_failed), color = MaterialTheme.colorScheme.error)
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                RefreshHeading(stringResource(R.string.progress_activity), refreshLabel, allowed && !refreshing, onRefresh)
+                // How old the list is matters only when it could not be refreshed.
+                if (failed) ConnectionNote(listOfNotNull(stringResource(R.string.journey_failed), snapshot?.let {
+                    stringResource(R.string.progress_as_of, fullDate.format(Instant.parse(it.getString("asOf")))) }).joinToString(" "))
+            }
         }
         if (snapshot == null) {
-            item { Text(stringResource(R.string.progress_unavailable), Modifier.padding(vertical = 12.dp)) }
+            item { Text(stringResource(R.string.progress_unavailable), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
         } else {
-            item {
-                Text(stringResource(R.string.progress_as_of, fullDate.format(Instant.parse(snapshot.getString("asOf")))),
-                    Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
             if (events!!.length() == 0) item {
-                Text(stringResource(R.string.progress_activity_empty), Modifier.padding(vertical = 12.dp))
+                Text(stringResource(R.string.progress_activity_empty), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
             }
             for (index in 0 until events.length()) {
                 val event = events.getJSONObject(index)
@@ -58,16 +55,14 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
                 val previousDay = if (index == 0) null else
                     Instant.parse(events.getJSONObject(index - 1).getString("acceptedAt")).atZone(zone).toLocalDate()
                 if (day != previousDay) item {
-                    Text(date.format(acceptedAt), Modifier.padding(top = 12.dp, bottom = 4.dp)
-                        .testTag("activity-date-$day").semantics { heading() },
-                        style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SectionLabel(dateText(day, java.time.LocalDate.now(zone)), Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).testTag("activity-date-$day"))
                 }
                 item(key = "event-${event.getString("revision")}-$index") {
                     val taskId = event.getString("taskId")
                     val actor = event.nullableString("actorId")?.let { memberName(membership, it) }
                         ?: stringResource(R.string.app_name)
                     ActivityEventRow(event.getString("action"), actor, tasks[taskId]?.optString("title"),
-                        time.format(acceptedAt), fullDate.format(acceptedAt), taskId, { onOpen(taskId) })
+                        time.format(acceptedAt), taskId, { onOpen(taskId) })
                 }
             }
         }
@@ -76,41 +71,19 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
 }
 
 @Composable
-private fun ActivityEventRow(action: String, actor: String, taskTitle: String?, time: String,
-    acceptedAt: String, taskId: String, onOpen: () -> Unit) {
-    var expanded by rememberSaveable { mutableStateOf(false) }
-    val title = taskTitle ?: stringResource(R.string.progress_task_unavailable)
-    val description = "${stringResource(activityLabel(action), actor)}. $title. $acceptedAt"
-    val detailsLabel = stringResource(if (expanded) R.string.activity_hide_details else R.string.activity_show_details)
-    val large = LocalConfiguration.current.fontScale >= 1.5f
-    Column {
-        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("activity-row-$taskId"),
-            verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { expanded = !expanded }, modifier = Modifier.size(48.dp)
-                .testTag("activity-details-$taskId")) {
-                Icon(activityIcon(action), contentDescription = "$detailsLabel. $description",
-                    modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.width(8.dp))
-            Row(Modifier.weight(1f).heightIn(min = 48.dp)
-                .then(if (taskTitle != null) Modifier.testTag("activity-task-$taskId")
-                    .clickable(onClick = onOpen, role = Role.Button) else Modifier)
-                .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.bodyMedium,
-                        color = if (taskTitle != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
-                    if (large) Text(actor, style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                if (!large) Text(actor, Modifier.widthIn(max = 64.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(time, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+private fun ActivityEventRow(action: String, actor: String, taskTitle: String?, time: String, taskId: String, onOpen: () -> Unit) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    Row(Modifier.fillMaxWidth().testTag(if (taskTitle != null) "activity-task-$taskId" else "activity-row-$taskId")
+        .then(if (taskTitle != null) Modifier.clickable(onClick = onOpen, role = Role.Button) else Modifier.semantics(mergeDescendants = true) {})
+        .heightIn(min = 52.dp).padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(activityIcon(action), null, Modifier.size(20.dp), tint = muted)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            Text(taskTitle ?: stringResource(R.string.progress_task_unavailable), style = MaterialTheme.typography.titleSmall,
+                color = if (taskTitle != null) MaterialTheme.colorScheme.onSurface else muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(stringResource(activityLabel(action), actor), style = MaterialTheme.typography.bodySmall, color = muted)
         }
-        if (expanded) Text(description, Modifier.padding(start = 56.dp, bottom = 12.dp)
-            .testTag("activity-expanded-$taskId"), style = MaterialTheme.typography.bodySmall)
+        Text(time, style = MaterialTheme.typography.labelMedium, color = muted)
     }
 }
 

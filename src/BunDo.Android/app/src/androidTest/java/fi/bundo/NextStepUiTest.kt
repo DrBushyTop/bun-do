@@ -92,11 +92,12 @@ class NextStepUiTest {
         }
         val config = Configuration(compose.activity.resources.configuration).apply { setLocale(Locale.forLanguageTag(language)); fontScale = scale }
         val translated = compose.activity.createConfigurationContext(config)
+        compose.runOnUiThread { androidx.core.view.WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView).isAppearanceLightStatusBars = appearance == "light" }
         compose.runOnUiThread { compose.activity.setContent {
             CompositionLocalProvider(LocalContext provides translated, LocalResources provides translated.resources, LocalConfiguration provides config,
                 LocalActivityResultRegistryOwner provides compose.activity, LocalDensity provides Density(LocalDensity.current.density, scale)) {
                 fi.bundo.ui.HouseholdMotionProvider { BunDoTheme(appearance) {
-                    SharedWorkspaceScreen(data, state, appearance, {}, {}, openTask = opened, onTaskOpened = { opened = null })
+                    SharedWorkspaceScreen(data, state, appearance, {}, {}, openTask = opened, onTaskOpened = { opened = null }, onReminders = {}, onRecovery = {})
                 } }
             }
         } }
@@ -127,8 +128,10 @@ class NextStepUiTest {
         compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-save").performScrollTo()
         screenshot("$name-4b-repeat")
-        compose.onNodeWithTag("repeat-never").performScrollTo().performClick()
+        compose.onNodeWithTag("due-today").assertIsNotEnabled() // Another change first would be lost with the unsaved repeat.
+        compose.onNodeWithTag("repeat-cancel").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-save").assertDoesNotExist()
+        compose.onNodeWithTag("due-today").assertIsEnabled()
         back()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("back").performClick()
@@ -169,6 +172,28 @@ class NextStepUiTest {
             back()
             compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
         }
+    }
+
+    /** What the title says is only a suggestion: another day replaces it, and no day puts the words back. */
+    @Test fun aDayReadFromTheTitleCanBeChangedOrDropped() {
+        fixture()
+        fun created() = runBlocking { data.database.shared().intents(state.scope).filter { it.kind == "CreateTask" } }
+        compose.onNodeWithTag("capture").performClick()
+        compose.onNodeWithTag("title").performTextInput("Call the plumber tomorrow")
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("due-today").performClick()
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(5_000) { created().size == 1 }
+        assertEquals("Call the plumber", created()[0].title)
+        assertEquals(today.toString(), JSONObject(created()[0].details!!).getJSONObject("due").getString("localDate"))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("capture").performClick()
+        compose.onNodeWithTag("title").performTextInput("Plan tomorrow")
+        compose.onNodeWithTag("due-clear").performScrollTo().performClick()
+        compose.onNodeWithTag("due-tomorrow").assertIsNotSelected()
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(5_000) { created().size == 2 }
+        assertEquals("Plan tomorrow", created()[1].title)
     }
 
     private fun open(index: Int) {

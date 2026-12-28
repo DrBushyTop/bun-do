@@ -28,7 +28,7 @@ internal fun repeatLabel(rule: JSONObject): String = if (rule.optString("frequen
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
 internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, enabled: Boolean,
-    onSave: (String, String?) -> Unit) {
+    onEditing: (Boolean) -> Unit = {}, onSave: (String, String?) -> Unit) {
     if (!task.isNull("parentId") || !task.isNull("deletion")) return
     if (task.optBoolean("repeatPending")) {
         Text(stringResource(R.string.repeat_pending))
@@ -51,7 +51,10 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
     var picked by remember(task.getString("id")) { mutableStateOf<Pair<String, Int>?>(null) }
     fun pick(next: String, day: Int = weekday) { if (basis == null) basis = task.toString(); picked = next to day }
     fun never() { if (active || running) pick("") else { basis = null; picked = null } }
+    val report by rememberUpdatedState(onEditing)
+    LaunchedEffect(basis != null) { report(basis != null) }
     LaunchedEffect(basis, picked) { picked?.let { (next, day) -> frequency = next; weekday = day } }
+    val cancel: @Composable (Modifier) -> Unit = { modifier -> OutlinedButton({ basis = null; picked = null }, modifier.testTag("repeat-cancel"), enabled) { Text(stringResource(R.string.voice_cancel)) } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (open || active) ChoiceRow(Modifier.selectableGroup()) {
             Choice(stringResource(R.string.when_repeat_off), ::never, Modifier.testTag("repeat-never"), frequency.isEmpty(), enabled)
@@ -73,16 +76,17 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
                 OutlinedTextField(value = description, onValueChange = { description = it }, enabled = enabled,
                     label = { Text(stringResource(R.string.repeat_description)) }, modifier = Modifier.fillMaxWidth())
             }
-            Text(listOfNotNull(stringResource(R.string.repeat_explanation), if (active) stringResource(R.string.repeat_edit_explanation) else null,
-                if (zone != ZoneId.systemDefault().id) stringResource(R.string.repeat_zone, zone) else null).joinToString(" "),
+            val notes = listOfNotNull(if (active) stringResource(R.string.repeat_edit_explanation) else null,
+                if (zone != ZoneId.systemDefault().id) stringResource(R.string.repeat_zone, zone) else null)
+            if (notes.isNotEmpty()) Text(notes.joinToString(" "), Modifier.padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Button(enabled = enabled && fi.bundo.data.InboxLimits.valid(title, description),
-                modifier = Modifier.testTag("repeat-save"), onClick = {
+            ActionPair(secondary = cancel) { modifier -> Button(enabled = enabled && fi.bundo.data.InboxLimits.valid(title, description),
+                modifier = modifier.testTag("repeat-save"), onClick = {
                     onSave(displayed, JSONObject().put("frequency", frequency).put("weekday", if (frequency == "WEEKLY") weekday else JSONObject.NULL)
                         .put("zoneId", zone).put("title", title).put("description", description.ifBlank { null } ?: JSONObject.NULL).toString())
-                }) { Text(stringResource(R.string.repeat_save)) }
+                }) { Text(stringResource(R.string.repeat_save)) } }
         }
-        if (active && frequency.isEmpty()) Button(enabled = enabled, modifier = Modifier.testTag("repeat-stop"),
-            onClick = { onSave(basis ?: task.toString(), null) }) { Text(stringResource(R.string.repeat_stop)) }
+        if (active && frequency.isEmpty()) ActionPair(Modifier.padding(top = 8.dp), secondary = cancel) { modifier -> Button(enabled = enabled, modifier = modifier.testTag("repeat-stop"),
+            onClick = { onSave(basis ?: task.toString(), null) }) { Text(stringResource(R.string.repeat_stop)) } }
     }
 }

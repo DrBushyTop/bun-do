@@ -30,6 +30,6 @@
     <string name="guided_use_recording">Käytä seikkailun ideana</string>
     <string name="guided_ideas">Ehdota ideoita</string>
     <string name="guided_ideas_refresh">Ehdota muita ideoita</string>
-    <string name="guided_ideas_hint">Tekoäly käyttää perheen tehtäviä ja viimeaikaista historiaa. Mitään ei vielä lisätä.</string>
+    <string name="guided_ideas_hint">Tekoäly käyttää perheen tehtäviä ja viimeaikaista historiaa.</string>
     <string name="guided_custom_minutes">Muu aika minuutteina</string>
 </resources>

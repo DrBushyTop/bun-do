@@ -5,13 +5,13 @@
     <string name="task_reopen">Reopen task</string>
     <string name="task_cancel">Not needed</string>
     <string name="task_move">Move task</string>
-    <string name="task_earlier">Move up</string>
-    <string name="task_later">Move down</string>
+    <string name="task_earlier">Up in the list</string>
+    <string name="task_later">Down in the list</string>
     <string name="task_claimed_by">%1$s is working on this</string>
     <string name="task_completed_by">Completed · %1$s</string>
     <string name="task_cancelled_by">Not needed · %1$s</string>
     <string name="task_former_member">Former member</string>
-    <string name="task_household_member">Household member</string>
+    <string name="task_household_member">Family member</string>
     <string name="task_confirm_other">%1$s is working on this task. Mark it complete anyway?</string>
     <string name="task_changed_retry">The task changed or the action did not finish. Check its current state and try again.</string>
     <string name="task_active_view">Tasks</string>

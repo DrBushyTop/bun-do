@@ -25,7 +25,7 @@ import java.text.DateFormat
 import java.util.Date
 
 @Composable
-fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: Modifier = Modifier, initialHistory: Boolean = false) {
+fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: Modifier = Modifier, initialHistory: Boolean = false, onBack: (() -> Unit)? = null) {
     val state by controller.state.collectAsStateWithLifecycle()
     var history by rememberSaveable { mutableStateOf(initialHistory) }
     var setup by rememberSaveable { mutableStateOf(false) }
@@ -46,10 +46,12 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
                 }, Modifier.testTag(if (local) "voice-model-local" else "voice-model-auto"), enabled = !state.busy)
             }
         } }, confirmButton = { TextButton(onClick = { choosingMode = false }) { Text(stringResource(R.string.back)) } })
-    Column(modifier.verticalScroll(pageScroll).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        if (history || setup) BackAction({ history = false; setup = false }, Modifier.offset(x = (-12).dp))
+    Column(modifier) {
+    PageHeader(when { setup -> stringResource(R.string.voice_offline_setup); history -> stringResource(R.string.voice_history, state.recordings.size)
+        else -> stringResource(R.string.voice_settings) }, if (history || setup) ({ history = false; setup = false }) else onBack,
+        if (history) Modifier.testTag("voice-history-list") else Modifier)
+    Column(Modifier.verticalScroll(pageScroll).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (!history && !setup) {
-            Text(stringResource(R.string.voice_settings_heading), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
             SettingsNavigationRow(stringResource(R.string.voice_model), { choosingMode = true }, Modifier.testTag("voice-mode"),
                 value = stringResource(if (state.localOnly) R.string.voice_model_local else R.string.voice_model_auto), enabled = !state.busy)
             Text(stringResource(if (state.localOnly) R.string.voice_model_local_hint else R.string.voice_model_auto_hint), style = MaterialTheme.typography.bodyMedium)
@@ -65,11 +67,10 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
             HelpDisclosure(stringResource(R.string.voice_privacy_details)) { Text(stringResource(R.string.voice_keep_audio_hint)) }
         }
         if (setup) {
-            Text(stringResource(R.string.voice_offline_setup), style = MaterialTheme.typography.titleLarge)
             Text(stringResource(R.string.voice_install_explanation), style = MaterialTheme.typography.bodyMedium)
             if (state.phase == "INSTALLING") {
                 Text(stringResource(if (state.progress < 1f) R.string.voice_downloading else R.string.voice_verifying))
-                LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(progress = { state.progress }, modifier = Modifier.fillMaxWidth(), gapSize = 0.dp, drawStopIndicator = {})
                 OutlinedButton(onClick = controller::cancel) { Text(stringResource(R.string.voice_cancel)) }
             } else if (!state.modelReady) Button(onClick = controller::install, enabled = !state.busy,
                 modifier = Modifier.testTag("install-model")) { Text(stringResource(R.string.voice_install)) }
@@ -77,8 +78,6 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
             HelpDisclosure(stringResource(R.string.voice_licenses)) { Text(stringResource(R.string.voice_attribution), style = MaterialTheme.typography.bodySmall) }
         }
         if (history) {
-            Text(stringResource(R.string.voice_history, state.recordings.size), style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.testTag("voice-history-list").semantics { heading() })
             if (state.recordings.isEmpty()) Text(stringResource(R.string.voice_history_empty))
             for (recording in state.recordings) {
                 val preview = recording.state == "REVIEW"
@@ -105,6 +104,7 @@ fun VoiceSettings(controller: VoiceController, onReview: () -> Unit, modifier: M
                 HorizontalDivider()
             }
         }
-        if (state.message.isNotEmpty()) Text(stringResource(voiceMessageResource(state.message)), style = MaterialTheme.typography.bodyMedium)
+        if (state.message.isNotEmpty() && state.message != "SAVED") Text(stringResource(voiceMessageResource(state.message)), style = MaterialTheme.typography.bodyMedium)
+    }
     }
 }

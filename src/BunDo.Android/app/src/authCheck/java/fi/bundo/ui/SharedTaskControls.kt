@@ -84,7 +84,12 @@ internal fun SharedTaskSummary(task: JSONObject, membership: JSONObject?, moves:
         SharedDueSummary(task)
         if (repeat != null) Badge(repeatLabel(repeat), icon = R.drawable.ic_repeat)
         if (moves > 1) Badge(pluralStringResource(R.plurals.task_moved, moves, moves), Modifier.testTag("task-moved"), Tone.WARN)
-        if (claimant != null) ClaimantIllustration(task.getString("id"), claimant, stringResource(R.string.task_claimed_by, memberName(membership, claimant)))
+        if (claimant != null) memberName(membership, claimant).let { name ->
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Avatar(name, stringResource(R.string.task_claimed_by, name))
+                Text(name, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
 }
 
@@ -117,7 +122,7 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
                     Icon(painterResource(R.drawable.ic_hand), null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.task_claim))
                 }
-            if (!deleted && open && moves >= DECISION_MOVES) MovedOften(canAct, isChecklist, onWhen, onSplit.takeIf { parentId == null }) { act("CancelTask") }
+            if (!deleted && open && moves >= DECISION_MOVES) MovedOften(canAct, onSplit.takeIf { parentId == null && !isChecklist }) { act("CancelTask") }
             SharedCleanupControls(task, canAct, onAction)
         }
         TaskDetailSection.FOOTER -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -154,9 +159,13 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
                 if (cleanup?.optString("status") !in listOf("PENDING", "RUNNING") &&
                     (cleanup?.optString("mode") != "SPLIT" || cleanup.optString("status") in listOf("APPLIED", "SUPERSEDED")))
                     MenuAction(R.string.cleanup_request, R.drawable.ic_sparkles, "cleanup-request", canAct) { act("RequestCleanup") }
-                MenuAction(R.string.task_cancel, R.drawable.ic_circle_x, "task-cancel", canAct) { act("CancelTask") }
             }
-            MenuAction(R.string.task_delete, R.drawable.ic_trash_2, "task-delete", canAct) { act("DeleteTask") }
+        }
+        TaskDetailSection.MENU_END -> if (!deleted) {
+            MenuDivider()
+            // After several moves the page itself offers this.
+            if (open && moves < DECISION_MOVES) MenuAction(R.string.task_cancel, R.drawable.ic_circle_x, "task-cancel", canAct) { act("CancelTask") }
+            MenuAction(R.string.task_delete, R.drawable.ic_trash_2, "task-delete", canAct, danger = true) { act("DeleteTask") }
         }
         else -> Unit
     }
@@ -172,22 +181,15 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
     }
 }
 
-@Composable
-internal fun MenuAction(label: Int, icon: Int, tag: String, enabled: Boolean, onClick: () -> Unit) =
-    DropdownMenuItem(text = { Text(stringResource(label)) }, enabled = enabled, modifier = Modifier.testTag(tag), onClick = onClick,
-        leadingIcon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) })
-
 /** Another delay is the easy answer, so after several of them the task asks what is really going on. */
 @Composable
-private fun MovedOften(enabled: Boolean, checklist: Boolean, onWhen: () -> Unit, onSplit: (() -> Unit)?, onDrop: () -> Unit) {
+private fun MovedOften(enabled: Boolean, onSplit: (() -> Unit)?, onDrop: () -> Unit) {
     BunCard(Modifier.fillMaxWidth().testTag("task-decide")) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(stringResource(R.string.decide_title), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.decide_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             ChoiceRow {
-                OutlinedButton(onClick = onWhen, enabled = enabled) { Text(stringResource(R.string.reminders_pick_day)) }
-                if (onSplit != null && !checklist) OutlinedButton(onClick = onSplit, enabled = enabled) { Text(stringResource(R.string.task_split)) }
-                TextButton(onClick = onDrop, enabled = enabled, modifier = Modifier.testTag("decide-drop")) { Text(stringResource(R.string.task_cancel)) }
+                if (onSplit != null) OutlinedButton(onClick = onSplit, enabled = enabled) { Text(stringResource(R.string.task_split)) }
+                OutlinedButton(onClick = onDrop, enabled = enabled, modifier = Modifier.testTag("decide-drop")) { Text(stringResource(R.string.task_cancel)) }
             }
         }
     }

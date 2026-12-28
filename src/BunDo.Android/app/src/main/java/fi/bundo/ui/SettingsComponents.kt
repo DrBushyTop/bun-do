@@ -41,12 +41,13 @@ internal fun SettingsNavigationRow(
 @Composable
 internal fun SettingToggleRow(
     label: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier, enabled: Boolean = true, hint: String? = null,
+    modifier: Modifier = Modifier, enabled: Boolean = true, hint: String? = null, icon: ImageVector? = null,
 ) {
     Row(modifier.fillMaxWidth().heightIn(min = 52.dp)
         .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange)
         .padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        if (icon != null) Icon(icon, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge)
             if (hint != null) Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

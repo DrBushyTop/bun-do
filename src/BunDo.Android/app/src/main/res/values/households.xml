@@ -1,15 +1,14 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="households_title">Taloudet</string>
     <string name="household_back">Takaisin</string>
     <string name="household_refresh">Päivitä</string>
-    <string name="household_intro">Luo talous tai liity tutun kutsusta.</string>
+    <string name="household_intro">Luo perhe tai liity tutun kutsusta.</string>
     <string name="household_link">Kutsulinkki</string>
     <string name="household_request_join">Pyydä liittymistä</string>
     <string name="household_pending">Odottaa hyväksyntää</string>
-    <string name="household_selected">Valittu talous</string>
-    <string name="household_select">Valitse talous</string>
-    <string name="household_inbox_separate">Talouden valinta ei siirrä paikallisia luonnoksiasi.</string>
+    <string name="household_selected">Tämä lista on avoinna</string>
+    <string name="household_select">Avaa tämä lista</string>
+    <string name="household_inbox_separate">Perheen listan avaaminen ei siirrä omia luonnoksiasi.</string>
     <string name="household_members">Jäsenet</string>
     <string name="household_owner">Omistaja</string>
     <string name="household_you">Sinä</string>
@@ -32,11 +31,11 @@
     <string name="household_approve">Hyväksy jäsen</string>
     <string name="household_expires">Voimassa %1$s asti</string>
     <string name="household_cancel_invitation">Peru kutsu</string>
-    <string name="household_delete">Poista talous</string>
-    <string name="household_leave">Poistu taloudesta</string>
-    <string name="household_delete_warning">Poistetaanko talous? Kaikkien pääsy katkeaa heti. Muiden laitteiden lähettämättömät muutokset voivat kadota. Vie tarvitsemasi tiedot talteen ennen jatkamista. Talouden palautusaika on 30 päivää.</string>
-    <string name="household_deleted">Talous on poistettu, eikä siihen ole enää pääsyä. Palautusaika on 30 päivää.</string>
-    <string name="household_leave_warning">Poistutaanko taloudesta? Menetät pääsyn yhteisiin tehtäviin. Tallenna tarvitsemasi lähettämättömät tekstit ennen jatkamista.</string>
+    <string name="household_delete">Poista kaikilta</string>
+    <string name="household_leave">Poistu perheen listalta</string>
+    <string name="household_delete_warning">Poistetaanko perheen lista kaikilta? Kaikkien pääsy katkeaa heti. Muiden laitteiden lähettämättömät muutokset voivat kadota. Vie tarvitsemasi tiedot talteen ennen jatkamista. Listan palautusaika on 30 päivää.</string>
+    <string name="household_deleted">Perheen lista on poistettu, eikä siihen ole enää pääsyä. Palautusaika on 30 päivää.</string>
+    <string name="household_leave_warning">Poistutaanko perheen listalta? Menetät pääsyn yhteisiin tehtäviin. Tallenna tarvitsemasi lähettämättömät tekstit ennen jatkamista.</string>
     <string name="household_confirm">Oletko varma?</string>
     <string name="household_continue">Jatka</string>
     <string name="household_cancel">Peru</string>
@@ -44,13 +43,13 @@
     <string name="household_invitation_unavailable">Kutsu ei ole enää käytettävissä tällä tilillä. Pyydä omistajalta uusi kutsu.</string>
     <string name="household_code_mismatch">Koodit eivät täsmää. Tarkista koodi kutsutulta.</string>
     <string name="household_rate_limit">Liian monta yritystä. Kokeile tunnin kuluttua.</string>
-    <string name="household_member_limit">Taloudessa voi olla enintään kymmenen jäsentä.</string>
+    <string name="household_member_limit">Perheessä voi olla enintään kymmenen jäsentä.</string>
     <string name="household_invite_limit">Peru käyttämätön kutsu ennen uuden luomista.</string>
     <string name="household_transfer_first">Siirrä omistajuus ennen poistumista.</string>
-    <string name="household_access_lost">Sinulla ei ole enää pääsyä tähän talouteen. Paikalliset luonnoksesi ovat tallessa.</string>
-    <string name="household_changed">Talouden tiedot muuttuivat. Päivitä näkymä ja yritä uudelleen.</string>
+    <string name="household_access_lost">Sinulla ei ole enää pääsyä tähän perheen listaan. Omat luonnoksesi ovat tallessa.</string>
+    <string name="household_changed">Perheen tiedot muuttuivat. Päivitä näkymä ja yritä uudelleen.</string>
     <string name="household_sign_in_required">Palaa tilinäkymään ja päivitä kirjautuminen ennen jatkamista.</string>
     <string name="household_unavailable">Yhteys ei onnistunut. Tarkista verkkoyhteys ja yritä uudelleen.</string>
     <string name="household_your_name">Nimesi</string>
-    <string name="household_storage_full">Talous on täynnä. Voit yhä perua kutsuja, poistaa jäseniä tai poistaa talouden.</string>
+    <string name="household_storage_full">Perheen lista on täynnä. Voit yhä perua kutsuja, poistaa jäseniä tai poistaa listan.</string>
 </resources>

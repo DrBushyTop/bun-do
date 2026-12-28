@@ -191,7 +191,7 @@ internal fun SharedQueue(
             }
             item { notices() }
             if (shown.isEmpty()) item {
-                QueueEmptyState(filtered = !defaultView || !personal && filter != "all")
+                QueueEmptyState(if (defaultView && (personal || filter == "all")) null else ({ filter = "all"; onFullQueue() }))
             }
             groups.forEach { (group, tasks) ->
             if (group != null) item(key = "group-$group") {
@@ -217,11 +217,11 @@ internal fun SharedQueue(
                                 onDragEnd = { if (distance > size.width * .4f) currentComplete(); distance = 0f },
                                 onHorizontalDrag = { change, amount -> change.consume(); distance += amount })
                         })) {
-                    if (!reorder) QueueTask(task, state, byId, membership, openId == task.id, grouped, today, moves[task.id] ?: 0, enabled,
-                        onComplete = if (canComplete) ({ currentComplete() }) else null, onTap = { if (grouped && openId != task.id) chosen = task.id else onOpen(task.id) },
+                    if (!reorder) QueueTask(task, state, byId, membership, openId == task.id, group, today, moves[task.id] ?: 0, enabled,
+                        onComplete = if (canComplete) ({ currentComplete() }) else null, onTap = { if (group != null && openId != task.id) chosen = task.id else onOpen(task.id) },
                         onOpen = { onOpen(task.id) }, onMove = { onMove(task.id) }, onEdit = { onEdit(task.id, it) }, onAction = onAction)
-                    else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    else Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                             val currentStart by rememberUpdatedState {
                                 if (enabled) {
                                     basis = fullIds; preview = fullIds; dragId = task.id; displayed = state.toString()
@@ -279,20 +279,15 @@ internal fun SharedQueue(
                                         onDragEnd = { currentEnd() },
                                         onDrag = { change, amount -> change.consume(); currentDrag(amount.y) })
                                 }, contentAlignment = Alignment.Center) {
-                                Icon(painterResource(R.drawable.drag_handle), null, tint = MaterialTheme.colorScheme.primary)
+                                Icon(painterResource(R.drawable.drag_handle), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                            Text(position, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
+                        Text(task.title, Modifier.weight(1f).padding(vertical = 8.dp), style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        IconAction(R.drawable.ic_arrow_up, "$earlier: ${task.title}", { move(task.id, -1) },
+                            Modifier.testTag("reorder-earlier-${task.id}"), enabled && index > 0 && dragId == null)
+                        IconAction(R.drawable.ic_arrow_down, "$later: ${task.title}", { move(task.id, 1) },
+                            Modifier.testTag("reorder-later-${task.id}"), enabled && index < tasks.lastIndex && dragId == null)
                     }
-                    if (reorder) Row(Modifier.padding(start = 64.dp, end = 16.dp)) {
-                        TextButton(onClick = { move(task.id, -1) }, enabled = enabled && index > 0 && dragId == null,
-                            modifier = Modifier.testTag("reorder-earlier-${task.id}")) { Text(earlier) }
-                        TextButton(onClick = { move(task.id, 1) }, enabled = enabled && index < tasks.lastIndex && dragId == null,
-                            modifier = Modifier.testTag("reorder-later-${task.id}")) { Text(later) }
-                    }
-                    if (reorder || openId != task.id) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (index < tasks.lastIndex && (reorder || openId != task.id && tasks[index + 1].id != openId)) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
             }
@@ -318,16 +313,17 @@ private fun dayTitle(today: LocalDate): String {
 }
 
 @Composable
-private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONObject>, membership: JSONObject?, open: Boolean, grouped: Boolean, today: LocalDate,
+private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONObject>, membership: JSONObject?, open: Boolean, group: TaskGroup?, today: LocalDate,
     moves: Int, enabled: Boolean, onComplete: (() -> Unit)?, onTap: () -> Unit, onOpen: () -> Unit, onMove: () -> Unit, onEdit: (String) -> Unit, onAction: (SharedTaskAction) -> Unit) {
     val brief = remember(row.description) { TaskBrief.parse(row.description) }
+    val next = sharedNextStep(task, tasks)
     val links = remember(row.description) { TaskBrief.linksIn(row.description) }
     val checklist = task.optBoolean("isChecklist")
     val done = task.optString("lifecycle", "OPEN") != "OPEN"
     val claimant = taskClaimant(task, membership)?.takeIf { !done }
     val late = task.optJSONObject("due")?.let { dueDate(it, today) }?.takeIf { !done && it < today }
-    TaskItem(row.title, brief.why, sharedNextStep(task, tasks), links, open, onTap, enabled = true, done = done,
-        tapLabel = stringResource(if (grouped && !open) R.string.task_open_here else R.string.task_row_action),
+    TaskItem(row.title, brief.why, next, links, open, onTap, enabled = true, done = done,
+        tapLabel = stringResource(if (group != null && !open) R.string.task_open_here else R.string.task_row_action),
         leading = {
             if (checklist) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
                 Icon(painterResource(R.drawable.ic_list_checks), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -337,20 +333,25 @@ private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONO
         trailing = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 if (checklist) ChecklistProgress(task, tasks)
+                if (task.optBoolean("urgent") && !done && task.isNull("deletion")) Badge(stringResource(R.string.detail_urgent))
                 if (!task.isNull("deletion") || done) SharedClosedSummary(task, membership, short = true)
                 else if (late != null) Badge(checkNotNull(lateLabel(late, today)), tone = Tone.WARN)
-                else task.optJSONObject("due")?.let { Text(dueLabel(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                else task.optJSONObject("due")?.let { due ->
+                    // Under Today the day is already said.
+                    val text = if (group == TaskGroup.TODAY && dueDate(due, today) == today) due.optString("localTime").takeIf { due.optString("kind") == "DATE_TIME" } else dueLabel(due)
+                    if (text != null) Text(text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
             if (claimant != null) memberName(membership, claimant).let { Avatar(it, stringResource(R.string.task_claimed_by, it)) }
         },
         badges = { SharedTaskSummary(task, membership, moves); if (checklist) ChecklistProgress(task, tasks) },
-        onAddNext = if (enabled) ({ onEdit("next") }) else null,
+        // A step borrowed from a checklist is changed on the task's page.
+        onNext = if (!enabled || done || !task.isNull("deletion")) null else if (next.isEmpty() || brief.next.isNotEmpty()) ({ onEdit("next") }) else onOpen,
         actions = {
             OutlinedButton(onClick = onMove, enabled = enabled, modifier = Modifier.testTag("queue-move")) { Text(stringResource(R.string.task_move_when)) }
             if (claimant == null && !checklist && membership?.optJSONArray("members")?.let { it.length() > 1 } == true && onComplete != null)
                 OutlinedButton(onClick = { onAction(SharedTaskAction("ClaimTask", task.toString())) }, modifier = Modifier.testTag("queue-claim")) {
                     Text(stringResource(R.string.task_claim))
                 }
-            TextButton(onClick = onOpen, modifier = Modifier.testTag("queue-details")) { Text(stringResource(R.string.task_details)) }
         })
 }

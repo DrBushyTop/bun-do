@@ -4,8 +4,8 @@
     <string name="reminders_approximate">Reminders are approximate. Android may delay them. Each enabled device can notify.</string>
     <string name="reminders_off">Off</string>
     <string name="reminders_mine">My claims and unclaimed tasks</string>
-    <string name="reminders_all">All household tasks</string>
-    <string name="reminders_denied">Notifications are blocked. Due tasks still appear in your household’s Due list.</string>
+    <string name="reminders_all">All family tasks</string>
+    <string name="reminders_denied">Notifications are blocked. Due tasks still appear on the list under Today.</string>
     <string name="reminders_system_settings">Open notification settings</string>
     <string name="reminders_time">When no time is set</string>
     <string name="reminders_time_hint">Uses each deadline\'s saved time zone.</string>
@@ -25,5 +25,4 @@
     <string name="reminders_pick_day">Pick a day</string>
     <string name="reminders_open_link">Open %1$s</string>
     <string name="reminders_due">Due</string>
-    <string name="reminders_due_empty">No tasks are due right now. Snoozed tasks return when their snooze ends.</string>
 </resources>

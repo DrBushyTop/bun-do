@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.platform.LocalConfiguration
@@ -102,9 +101,8 @@ internal fun ReminderSettingsSection(data: AccountData) {
         }
         val locale = LocalConfiguration.current.locales[0]
         val time = LocalTime.parse(settings.dateOnlyTime)
-        SettingsNavigationRow(stringResource(R.string.reminders_time), {
-            chooseTime(context, time) { chosen -> save { it.copy(dateOnlyTime = chosen.format(DateTimeFormatter.ofPattern("HH:mm"))) } }
-        }, Modifier.testTag("reminders-time"), value = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
+        val chooseTime = rememberTimeChooser { chosen -> save { it.copy(dateOnlyTime = chosen.format(DateTimeFormatter.ofPattern("HH:mm"))) } }
+        SettingsNavigationRow(stringResource(R.string.reminders_time), { chooseTime(time) }, Modifier.testTag("reminders-time"), value = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
             enabled = !busy && saved != null)
         HelpDisclosure(stringResource(R.string.reminders_details)) {
             Text(stringResource(R.string.reminders_approximate))
