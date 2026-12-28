@@ -11,11 +11,19 @@
     <string name="reminders_time_hint">Käyttää tehtävän määräajalle tallennettua aikavyöhykettä.</string>
     <string name="reminders_offline">Ilman verkkoyhteyttä laite voi muistuttaa tehtävästä, jonka toinen on jo tehnyt. Tilanne tarkistetaan synkronoinnin jälkeen.</string>
     <string name="reminders_failed">Muistutuksia ei voitu tallentaa. Yritä uudelleen.</string>
-    <string name="reminders_waiting">Kodin tehtäviä on erääntynyt</string>
-    <plurals name="reminders_more">
-        <item quantity="one">Ja %1$d muu</item>
-        <item quantity="other">Ja %1$d muuta</item>
+    <plurals name="reminders_waiting">
+        <item quantity="one">%1$d tehtävä odottaa</item>
+        <item quantity="other">%1$d tehtävää odottaa</item>
     </plurals>
+    <plurals name="reminders_decide">
+        <item quantity="one">Siirretty %1$d kerran. Valitse päivä tai päästä irti.</item>
+        <item quantity="other">Siirretty %1$d kertaa. Valitse päivä tai päästä irti.</item>
+    </plurals>
+    <string name="reminders_now">Tämän aika on nyt.</string>
+    <string name="reminders_done">Valmis</string>
+    <string name="reminders_hour">1 tunti</string>
+    <string name="reminders_pick_day">Valitse päivä</string>
+    <string name="reminders_open_link">Avaa %1$s</string>
     <string name="reminders_due">Erääntyneet</string>
     <string name="reminders_due_empty">Ei erääntyneitä tehtäviä juuri nyt. Siirretyt tehtävät palaavat lykkäyksen päättyessä.</string>
 </resources>

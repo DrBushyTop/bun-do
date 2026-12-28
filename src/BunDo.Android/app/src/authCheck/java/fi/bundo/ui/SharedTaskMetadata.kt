@@ -10,7 +10,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
+import fi.bundo.data.SharedChecklistActions
 import fi.bundo.data.SharedTaskDetails
+import fi.bundo.data.TaskBrief
 import fi.bundo.data.nullableString
 import org.json.JSONObject
 import java.time.Instant
@@ -20,47 +22,55 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
-@Composable
-internal fun dueLabel(due: JSONObject): String {
-    val locale = LocalConfiguration.current.locales[0]
-    val date = LocalDate.parse(due.getString("localDate")).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale))
-    return date + if (due.getString("kind") == "DATE_TIME") " " + due.getString("localTime") + " · " + due.getString("zoneId") else " · " + due.getString("zoneId")
-}
+/** The calendar day of a deadline as this household sees it. */
+internal fun dueDate(due: JSONObject, today: LocalDate): LocalDate = runCatching { LocalDate.parse(due.getString("localDate")) }.getOrDefault(today)
+
+/** The task's own next step, or the first open step of a checklist. */
+internal fun sharedNextStep(task: JSONObject, tasks: Map<String, JSONObject>): String =
+    TaskBrief.parse(task.nullableString("description").orEmpty()).next.ifEmpty {
+        if (!task.optBoolean("isChecklist")) "" else SharedChecklistActions.childIds(task).mapNotNull(tasks::get)
+            .firstOrNull { it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" }?.getString("title").orEmpty()
+    }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun SharedDueSummary(task: JSONObject) {
-    if (task.optBoolean("urgent")) Text(stringResource(R.string.detail_urgent), style = MaterialTheme.typography.labelLarge)
-    task.optJSONObject("due")?.let { due ->
-        Text(dueLabel(due), style = MaterialTheme.typography.bodyMedium)
-        when (due.optString("adjustment")) {
-            "GAP_FORWARD" -> Text(stringResource(R.string.detail_gap), style = MaterialTheme.typography.bodySmall)
-            "OVERLAP_EARLIER" -> Text(stringResource(R.string.detail_overlap), style = MaterialTheme.typography.bodySmall)
-        }
+    val due = task.optJSONObject("due")
+    if (due == null && !task.optBoolean("urgent")) return
+    val today = LocalDate.now(ZoneId.of(due?.getString("zoneId") ?: "Europe/Helsinki"))
+    val late = due?.takeIf { task.optString("lifecycle", "OPEN") == "OPEN" }?.let { lateLabel(dueDate(it, today), today) }
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (task.optBoolean("urgent")) Badge(stringResource(R.string.detail_urgent), tone = Tone.WARN)
+        if (due != null) Badge(listOfNotNull(dueLabel(due), late).joinToString(" · "), tone = if (late != null) Tone.WARN else Tone.QUIET, icon = R.drawable.ic_calendar)
+    }
+    when (due?.optString("adjustment")) {
+        "GAP_FORWARD" -> Text(stringResource(R.string.detail_gap), style = MaterialTheme.typography.bodySmall)
+        "OVERLAP_EARLIER" -> Text(stringResource(R.string.detail_overlap), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-internal fun SharedTaskAttribution(task: JSONObject, membership: JSONObject?) {
+internal fun SharedTaskAttribution(task: JSONObject, membership: JSONObject?, showChange: Boolean = true) {
     val locale = LocalConfiguration.current.locales[0]
     val zone = ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki")
     fun time(value: String) = runCatching { Instant.parse(value).atZone(zone)
-        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)) + " · " + zone.id }.getOrDefault(value)
+        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)) + if (zone == ZoneId.systemDefault()) "" else " (${zone.id})" }.getOrDefault(value)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        task.optJSONObject("creation")?.let { creation ->
-            val captured = creation.nullableString("capturedAt")?.let(::time) ?: stringResource(R.string.detail_unknown_capture)
-            val actor = creation.nullableString("actorId")
-            Text(if (actor == null) stringResource(R.string.detail_anonymous_created, captured)
-                else stringResource(R.string.detail_created, memberName(membership, actor), captured),
-                style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("task-creation"))
-        }
-        task.optJSONObject("lastChange")?.let { change ->
+        task.optJSONObject("lastChange")?.takeIf { showChange }?.let { change ->
             val at = time(change.getString("at"))
             Text(when (change.getString("source")) {
                 "SYSTEM" -> stringResource(R.string.detail_system_changed, at)
                 "AI" -> stringResource(R.string.detail_ai_changed, at)
                 "LOCAL" -> stringResource(R.string.detail_pending_changed, memberName(membership, change.nullableString("actorId")), at)
                 else -> stringResource(R.string.detail_changed, memberName(membership, change.nullableString("actorId")), at)
-            }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.testTag("task-last-change"))
+            }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("task-last-change"))
+        }
+        task.optJSONObject("creation")?.let { creation ->
+            val captured = creation.nullableString("capturedAt")?.let(::time) ?: stringResource(R.string.detail_unknown_capture)
+            val actor = creation.nullableString("actorId")
+            Text(if (actor == null) stringResource(R.string.detail_anonymous_created, captured)
+                else stringResource(R.string.detail_created, memberName(membership, actor), captured),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.testTag("task-creation"))
         }
     }
 }
@@ -78,24 +88,36 @@ internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enab
         invalidTime = !Instant.parse(due.getString("instant")).isAfter(Instant.now())
         if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")))
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-tomorrow"), onClick = { snooze(today.plusDays(1), LocalTime.of(9, 0)) }) {
-            Text(stringResource(R.string.detail_snooze_tomorrow))
+    val monday = today.with(java.time.temporal.TemporalAdjusters.next(java.time.DayOfWeek.MONDAY))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("task-snooze"),
+            onClick = { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) }) {
+            Text(stringResource(R.string.when_hour))
         }
-        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-week"), onClick = { snooze(today.plusWeeks(1), LocalTime.of(9, 0)) }) {
-            Text(stringResource(R.string.detail_snooze_week))
+        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-tomorrow"), onClick = { snooze(today.plusDays(1), LocalTime.of(9, 0)) }) {
+            Text(stringResource(R.string.when_morning))
+        }
+        OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-week"), onClick = { snooze(monday, LocalTime.of(9, 0)) }) {
+            Text(stringResource(R.string.when_week))
         }
         OutlinedButton(enabled = enabled, modifier = Modifier.testTag("snooze-custom"), onClick = {
             chooseDate(context, today.plusDays(1)) { date -> chooseTime(context, LocalTime.of(9, 0)) { time -> snooze(date, time) } }
-        }) { Text(stringResource(R.string.detail_snooze_choose)) }
+        }) { Text(stringResource(R.string.when_choose)) }
     }
     if (invalidTime) Text(stringResource(R.string.detail_snooze_future), color = MaterialTheme.colorScheme.error)
-    task.nullableString("snoozedUntil")?.let { until ->
-        val locale = LocalConfiguration.current.locales[0]
-        val text = Instant.parse(until).atZone(ZoneId.of(zone))
-            .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)) + " · " + zone
-        Text(stringResource(R.string.detail_snooze_until, text), style = MaterialTheme.typography.bodySmall)
-    }
+    if (fi.bundo.data.SharedChecklistActions.snoozed(task, emptyMap())) SharedSnoozeUntil(task, membership)
+}
+
+/** Says until when a task, or the checklist it belongs to, is out of the list. */
+@Composable
+internal fun SharedSnoozeUntil(task: JSONObject, membership: JSONObject?) {
+    val zone = membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"
+    val until = task.nullableString("snoozedUntil")
+    if (until == null) { Text(stringResource(R.string.task_snoozed), style = MaterialTheme.typography.bodySmall); return }
+    val locale = LocalConfiguration.current.locales[0]
+    val text = Instant.parse(until).atZone(ZoneId.of(zone))
+        .format(DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT).withLocale(locale)) + if (zone == ZoneId.systemDefault().id) "" else " ($zone)"
+    Badge(stringResource(R.string.detail_snooze_until, text), Modifier.testTag("task-snoozed-until"), icon = R.drawable.ic_moon)
 }
 
 @Composable

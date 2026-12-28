@@ -20,6 +20,8 @@ The app uses these dependency families:
 | ONNX Runtime | MIT, Microsoft, with bundled third-party notices |
 | SLF4J | MIT, QOS.ch |
 | Nimbus JOSE JWT, Yubico YubiKit, OpenTelemetry, JSpecify and JCIP annotations | Apache-2.0, respective publishers |
+| Geist font | SIL Open Font License 1.1, Vercel and basement.studio. Text in `assets/licenses/Geist-OFL.txt` of the app. |
+| Lucide icons | ISC, Lucide contributors, with parts MIT from Feather. Text in `assets/licenses/Lucide-ISC.txt` of the app. |
 | Google Play Services and Google Identity | Android Software Development Kit License, Google. These are not Apache-licensed AndroidX libraries. |
 
 The exact release inventory, including transitive components not listed above,

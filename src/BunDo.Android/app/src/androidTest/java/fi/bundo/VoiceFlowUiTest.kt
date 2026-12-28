@@ -144,13 +144,12 @@ class VoiceFlowUiTest {
                 compose.onNodeWithTag("voice-revision-accept").performClick()
                 compose.waitUntil(10_000) { controller.state.value.revision == null && !controller.state.value.busy }
                 assertEquals(3, controller.state.value.draft!!.items.size)
-                compose.onNodeWithText(controller.state.value.draft!!.title).assertIsDisplayed()
-                compose.onNodeWithTag("voice-draft-step-0").assertIsDisplayed()
+                compose.onNodeWithTag("voice-review-title").assertTextContains(controller.state.value.draft!!.title)
+                compose.onNodeWithTag("voice-review-items").performScrollTo().assertTextContains(controller.state.value.draft!!.items.first(), substring = true)
                 assertTrue(db.shared().intents(workspace.scope).isEmpty())
                 compose.onAllNodes(SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange))
                     .assertCountEquals(1)
                 val footer = compose.onNodeWithTag("voice-review-save").getUnclippedBoundsInRoot()
-                compose.onNodeWithTag("task-artwork").assertIsDisplayed()
                 screenshot("task-revision-accepted-$language")
                 // Three short phases fit. A second accepted revision deliberately overflows
                 // both phone and tablet so this is a real scroll, not a no-op screenshot.
@@ -159,26 +158,21 @@ class VoiceFlowUiTest {
                 compose.onNodeWithTag("voice-revision-accept").performClick()
                 compose.waitUntil(10_000) { controller.state.value.revision == null && !controller.state.value.busy }
                 assertEquals(16, controller.state.value.draft!!.items.size)
-                compose.onNodeWithTag("task-artwork").assertIsDisplayed()
                 screenshot("task-revision-overflow-$language")
-                compose.onNodeWithTag("voice-draft-step-15").performScrollTo().assertIsDisplayed()
-                compose.onNodeWithTag("task-artwork").assertIsNotDisplayed()
+                compose.onNodeWithTag("voice-review-links").performScrollTo().assertIsDisplayed()
                 assertEquals(footer, compose.onNodeWithTag("voice-review-save").getUnclippedBoundsInRoot())
-                compose.onNodeWithTag("voice-review-edit").assertIsDisplayed()
                 screenshot("task-revision-scrolled-$language")
                 compose.onNodeWithTag("voice-review-save").assertIsDisplayed().performClick()
                 compose.waitUntil(10_000) { saved != null }
                 assertEquals(listOf("CreateTask", "EditTask", "SplitTask"), db.shared().intents(workspace.scope).map { it.kind })
                 return@runBlocking
             }
-            compose.onNodeWithTag("voice-review-edit").assertIsDisplayed().performClick()
             compose.onNodeWithTag("voice-review-title").performScrollTo().performTextReplacement(if (language == "fi") "Kauppalista" else "Groceries")
             compose.onNodeWithTag("voice-review-items").performScrollTo().performTextReplacement("kauramaitoa")
             compose.onNodeWithTag("voice-review-items").performTextInput("\n")
             compose.onNodeWithTag("voice-review-items").assertTextContains("kauramaitoa\n")
             compose.onNodeWithTag("voice-review-items").performTextInput("6 munaa")
             compose.onNodeWithTag("voice-review-items").assertTextContains("kauramaitoa\n6 munaa")
-            compose.onNodeWithTag("voice-panel-confirm").performClick()
             screenshot("review-$language")
             if (restoreDuringUse) {
                 val blocked = CompletableDeferred<Unit>()

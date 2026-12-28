@@ -8,10 +8,8 @@ import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -20,19 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import kotlin.math.sin
@@ -79,61 +70,18 @@ internal fun MotionPreference() {
     }, Modifier.testTag("decorative-motion"))
 }
 
-// These cues are presentation only. They never become task fields or AI classifications.
-internal fun taskCue(title: String): String {
-    val text = title.lowercase(java.util.Locale.ROOT)
-    return when {
-        listOf("pyör", "bike", "bicycle").any(text::contains) -> "bike"
-        listOf("kissa", "koira", "eläin", "pet", "dog", "cat ", "vet").any(text::contains) -> "pet"
-        listOf("osta", "kauppa", "buy ", "shop", "grocer").any(text::contains) -> "shop"
-        listOf("varasto", "storage", "hylly", "shelf", "shed", "garage", "autotalli").any(text::contains) -> "storage"
-        else -> "task"
-    }
-}
-
-// Only the detail view reads account-scoped cached artwork. Queue cues remain local icons.
-internal val LocalTaskArtwork = staticCompositionLocalOf<suspend (String) -> android.graphics.Bitmap?> { { null } }
-
 @Composable
-internal fun TaskCue(title: String, cue: String = taskCue(title), icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+internal fun TaskCue(cue: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
     val colors = MaterialTheme.colorScheme
     val (background, ink) = when (cue) {
-        "bike", "storage" -> colors.tertiaryContainer to colors.onTertiaryContainer
-        "pet", "shop" -> colors.secondaryContainer to colors.onSecondaryContainer
-        else -> colors.primaryContainer to colors.onPrimaryContainer
+        "storage" -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.secondaryContainer to colors.onSecondaryContainer
     }
     Surface(color = background, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
         Icon(if (icon != null) androidx.compose.ui.graphics.vector.rememberVectorPainter(icon) else painterResource(when (cue) {
-            "bike" -> R.drawable.cue_bike
-            "pet" -> R.drawable.cue_pet
             "shop" -> R.drawable.cue_shop
-            "storage" -> R.drawable.cue_home
-            else -> R.drawable.cue_task
+            else -> R.drawable.cue_home
         }), null, tint = ink, modifier = Modifier.padding(10.dp).size(26.dp))
-    }
-}
-
-@Composable
-internal fun TaskArtwork(title: String, height: androidx.compose.ui.unit.Dp = 220.dp, header: @Composable () -> Unit = {}) {
-    val load = LocalTaskArtwork.current
-    // A changed account/title immediately gets a fresh state, never the previous account's bitmap.
-    val image = remember(load, title) { mutableStateOf<android.graphics.Bitmap?>(null) }
-    LaunchedEffect(load, title) {
-        try { image.value = load(title) }
-        catch (error: kotlinx.coroutines.CancellationException) { throw error }
-        catch (_: Exception) { /* Decorative art falls back to the bundled scene. */ }
-    }
-    val surface = MaterialTheme.colorScheme.surface
-    Box(Modifier.fillMaxWidth().height(height).testTag("task-artwork")) {
-        val bitmap = image.value
-        if (bitmap == null) Image(painterResource(R.drawable.dojo_garden),
-            null, contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        else Image(bitmap = bitmap.asImageBitmap(), contentDescription = null,
-            contentScale = ContentScale.Crop, modifier = Modifier.matchParentSize())
-        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-            0f to surface.copy(alpha = .6f), .28f to surface.copy(alpha = .05f),
-            .62f to Color.Transparent, 1f to surface)))
-        header()
     }
 }
 

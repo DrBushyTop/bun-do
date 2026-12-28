@@ -72,6 +72,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+    // Android's regular expressions differ from the JVM's, so text parsing is tested on both.
+    for (tests in listOf("test", "androidTest")) sourceSets[tests].java.srcDir("src/textTest/java")
     testOptions { animationsDisabled = true }
     lint {
         warningsAsErrors = true

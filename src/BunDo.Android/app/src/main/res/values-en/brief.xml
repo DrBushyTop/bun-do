@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_hint">Add a task</string>
+    <string name="capture_example">Renew the certificate on Friday</string>
+    <string name="task_why">Why it matters</string>
+    <string name="task_why_question">What goes wrong if this waits?</string>
+    <string name="task_why_hint">You will see this in the reminder.</string>
+    <string name="task_next">Next step</string>
+    <string name="task_next_hint">The first thing to do, small enough to start now</string>
+    <string name="task_links">Linked work</string>
+    <string name="task_links_hint">Tickets, pull requests or pages, one link per line</string>
+    <string name="task_add_why">Add why this matters</string>
+    <string name="task_add_next">Add the next step</string>
+    <string name="task_open_link">Open %1$s</string>
+    <string name="task_when">When</string>
+    <string name="task_move_when">Move</string>
+    <string name="task_details">Details</string>
+    <string name="task_done">Done</string>
+    <string name="task_history">What has happened</string>
+    <string name="task_split">Break into steps</string>
+    <string name="task_open_here">Show the next step</string>
+    <string name="group_today">Today</string>
+    <string name="group_week">Next 7 days</string>
+    <string name="group_any">No date</string>
+    <string name="group_later">Later</string>
+    <plurals name="task_moved">
+        <item quantity="one">Moved %1$d time</item>
+        <item quantity="other">Moved %1$d times</item>
+    </plurals>
+    <string name="decide_title">What now?</string>
+    <string name="decide_body">Pick a real day, make the first step smaller, or let it go.</string>
+    <plurals name="due_late">
+        <item quantity="one">%1$d day late</item>
+        <item quantity="other">%1$d days late</item>
+    </plurals>
+    <string name="due_yesterday">Yesterday</string>
+    <string name="quick_keep">Keep the date in the title</string>
+    <string name="when_due">Do it on</string>
+    <string name="when_hide">Hide until</string>
+    <string name="when_hide_hint">Leaves the list and comes back then.</string>
+    <string name="when_hour">1 hour</string>
+    <string name="when_morning">Tomorrow morning</string>
+    <string name="when_week">Next week</string>
+    <string name="when_choose">Choose…</string>
+    <string name="when_show_now">Show it now</string>
+    <string name="when_repeat">Repeat</string>
+    <string name="when_repeat_off">Does not repeat</string>
+    <string name="when_repeat_text">What future tasks say</string>
+    <string name="when_hidden">Hidden until then.</string>
+    <string name="task_cancelled_short">Not needed.</string>
+    <string name="when_moved">Moved to %1$s.</string>
+    <string name="appearance">Appearance</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="queue_rest">Nothing is waiting.</string>
+    <string name="queue_rest_hint">Add a task when something comes to mind.</string>
+</resources>

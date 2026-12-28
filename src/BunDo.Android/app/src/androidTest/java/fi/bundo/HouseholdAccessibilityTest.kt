@@ -92,29 +92,28 @@ class HouseholdAccessibilityTest {
         compose.onNodeWithTag("account-refresh").assertDoesNotExist()
     }
 
-    @Test fun nativeDatePickerStaysLightEvenWhenNightModeIsRequested() {
-        val previous = androidx.appcompat.app.AppCompatDelegate.getDefaultNightMode()
+    @Test fun nativeDatePickerFollowsTheChosenAppearance() {
+        val preferences = compose.activity.getSharedPreferences("appearance", 0)
+        val previous = preferences.getString("theme", null)
         var dialog: android.app.DatePickerDialog? = null
         try {
-            compose.runOnUiThread { androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES) }
-            compose.activityRule.scenario.recreate()
-            assertEquals(android.content.res.Configuration.UI_MODE_NIGHT_NO,
-                compose.activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            compose.runOnUiThread {
-                dialog = android.app.DatePickerDialog(compose.activity, null, 2026, 8, 15).also { it.show() }
-                val light = android.util.TypedValue()
-                assertTrue(dialog!!.context.theme.resolveAttribute(android.R.attr.isLightTheme, light, true))
-                assertTrue(light.data != 0)
-                val accent = android.util.TypedValue()
-                assertTrue(dialog!!.context.theme.resolveAttribute(android.R.attr.colorAccent, accent, true))
-                assertEquals(compose.activity.getColor(R.color.launcher_background), accent.data)
+            for ((choice, light) in listOf("dark" to false, "light" to true)) {
+                preferences.edit().putString("theme", choice).commit()
+                compose.activityRule.scenario.recreate()
+                assertEquals(if (light) android.content.res.Configuration.UI_MODE_NIGHT_NO else android.content.res.Configuration.UI_MODE_NIGHT_YES,
+                    compose.activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                compose.runOnUiThread {
+                    dialog = android.app.DatePickerDialog(compose.activity, null, 2026, 8, 15).also { it.show() }
+                    val isLight = android.util.TypedValue()
+                    assertTrue(dialog!!.context.theme.resolveAttribute(android.R.attr.isLightTheme, isLight, true))
+                    assertEquals(light, isLight.data != 0)
+                }
+                screenshot("finish-native-date-$choice.png")
+                compose.runOnUiThread { dialog?.dismiss() }
             }
-            screenshot("finish-native-date-light.png")
         } finally {
-            compose.runOnUiThread {
-                dialog?.dismiss()
-                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(previous)
-            }
+            compose.runOnUiThread { dialog?.dismiss() }
+            preferences.edit().putString("theme", previous).commit()
         }
     }
 

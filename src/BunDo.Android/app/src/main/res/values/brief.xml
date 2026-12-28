@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="capture_hint">Lisää tehtävä</string>
+    <string name="capture_example">Uusi varmenne perjantaina</string>
+    <string name="task_why">Miksi tällä on väliä</string>
+    <string name="task_why_question">Mitä tapahtuu, jos tämä odottaa?</string>
+    <string name="task_why_hint">Näet tämän muistutuksessa.</string>
+    <string name="task_next">Seuraava askel</string>
+    <string name="task_next_hint">Ensimmäinen asia, jonka voi aloittaa heti</string>
+    <string name="task_links">Linkit</string>
+    <string name="task_links_hint">Tiketit, pull requestit tai sivut, yksi linkki riville</string>
+    <string name="task_add_why">Lisää, miksi tällä on väliä</string>
+    <string name="task_add_next">Lisää seuraava askel</string>
+    <string name="task_open_link">Avaa %1$s</string>
+    <string name="task_when">Milloin</string>
+    <string name="task_move_when">Siirrä</string>
+    <string name="task_details">Tiedot</string>
+    <string name="task_done">Valmis</string>
+    <string name="task_history">Mitä on tapahtunut</string>
+    <string name="task_split">Pilko vaiheiksi</string>
+    <string name="task_open_here">Näytä seuraava askel</string>
+    <string name="group_today">Tänään</string>
+    <string name="group_week">Seuraavat 7 päivää</string>
+    <string name="group_any">Ei päivää</string>
+    <string name="group_later">Myöhemmin</string>
+    <plurals name="task_moved">
+        <item quantity="one">Siirretty %1$d kerran</item>
+        <item quantity="other">Siirretty %1$d kertaa</item>
+    </plurals>
+    <string name="decide_title">Mitä nyt?</string>
+    <string name="decide_body">Valitse oikea päivä, pienennä ensimmäistä askelta tai päästä irti.</string>
+    <plurals name="due_late">
+        <item quantity="one">%1$d päivän myöhässä</item>
+        <item quantity="other">%1$d päivää myöhässä</item>
+    </plurals>
+    <string name="due_yesterday">Eilen</string>
+    <string name="quick_keep">Pidä päivä otsikossa</string>
+    <string name="when_due">Tee tämä</string>
+    <string name="when_hide">Piilota, kunnes</string>
+    <string name="when_hide_hint">Poistuu listalta ja palaa silloin.</string>
+    <string name="when_hour">1 tunti</string>
+    <string name="when_morning">Huomisaamu</string>
+    <string name="when_week">Ensi viikko</string>
+    <string name="when_choose">Valitse…</string>
+    <string name="when_show_now">Näytä nyt</string>
+    <string name="when_repeat">Toisto</string>
+    <string name="when_repeat_off">Ei toistu</string>
+    <string name="when_repeat_text">Tulevien tehtävien teksti</string>
+    <string name="when_hidden">Piilotettu siihen asti.</string>
+    <string name="task_cancelled_short">Merkitty tarpeettomaksi.</string>
+    <string name="when_moved">Siirretty: %1$s.</string>
+    <string name="appearance">Ulkoasu</string>
+    <string name="appearance_light">Vaalea</string>
+    <string name="appearance_dark">Tumma</string>
+    <string name="queue_rest">Mikään ei odota.</string>
+    <string name="queue_rest_hint">Lisää tehtävä, kun jotain tulee mieleen.</string>
+</resources>

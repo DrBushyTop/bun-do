@@ -10,12 +10,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.platform.LocalConfiguration
 import java.time.format.DateTimeFormatter
@@ -97,7 +95,7 @@ internal fun ReminderSettingsSection(data: AccountData) {
         }
         if (settings.enabled && !permitted) {
             Text(stringResource(R.string.reminders_denied), modifier = Modifier.testTag("reminders-denied"))
-            androidx.compose.material3.OutlinedButton(onClick = {
+            OutlinedButton(onClick = {
                 context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }) { Text(stringResource(R.string.reminders_system_settings)) }

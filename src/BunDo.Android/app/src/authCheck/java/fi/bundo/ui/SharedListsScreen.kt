@@ -133,7 +133,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 SettingsNavigationRow(title, { prepare(SavedHouseholdList(UUID.randomUUID().toString(), if (index == 5) "" else title, null, items), "start", index == 0) },
                     Modifier.testTag("list-type-$index"), value = stringResource(descriptions[index]), leading = {
                         Box(Modifier.testTag("list-type-icon-$index")) {
-                            TaskCue(title, if (index == 0 || index == 3) "shop" else "storage",
+                            TaskCue(if (index == 0 || index == 3) "shop" else "storage",
                                 when (index) { 3 -> Icons.Outlined.Person; 5 -> Icons.Outlined.Add; else -> null })
                         }
                     })

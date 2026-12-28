@@ -58,9 +58,9 @@ class RepeatUiTest {
     }
     @Test fun englishWeeklyBlueprintAndStopUseExplicitActions() {
         screen("en", 1f, true)
-        compose.onNodeWithTag("repeat-edit").performClick()
         compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-day-5").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().performTextReplacement("Friday milk")
         compose.runOnUiThread {
             androidx.core.view.WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
@@ -79,7 +79,8 @@ class RepeatUiTest {
     }
     @Test fun finnishDoubleFontDailySetupIsScrollableAndLabelled() {
         screen("fi", 2f)
-        compose.onNodeWithText("Aseta toisto").performClick()
+        compose.onNodeWithTag("repeat-daily").performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().assertIsDisplayed()
         screenshot("repeat-fi-large")
         compose.onNodeWithText("Tallenna toisto").performScrollTo().performClick()
@@ -89,7 +90,8 @@ class RepeatUiTest {
     }
     @Test fun remoteScheduleChangeDoesNotRebaseAnOpenForm() {
         screen("en", 1f, true)
-        compose.onNodeWithTag("repeat-edit").performClick()
+        compose.onNodeWithTag("repeat-daily").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().performTextReplacement("My draft")
         compose.runOnIdle {
             shownTask.value = JSONObject(shownTask.value.toString()).apply {

@@ -165,9 +165,11 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("settings").performClick()
         back(); compose.onNodeWithTag("household-activity").assertIsSelected()
         back(); compose.onNodeWithTag("household-queue").assertIsSelected()
-        compose.onNodeWithTag("adventure-signpost").performClick()
+        compose.onNodeWithTag("household-together").performClick()
+        compose.onNodeWithTag("adventure-open").performScrollTo().performClick()
         compose.onNodeWithTag("adventure-create").performScrollTo().performClick()
         back(); compose.onNodeWithTag("adventure-screen").assertIsDisplayed()
+        back(); compose.onNodeWithTag("household-together").assertIsSelected()
         back(); compose.onNodeWithTag("household-queue").assertIsSelected()
         repeat(2) { back() }; assertFalse(compose.activity.isFinishing)
     }
@@ -194,8 +196,6 @@ class SharedTaskUiTest {
     @Test fun journeyOpensFromTogetherAndReturnsToTasksWithoutChangingThem() {
         val (data, state) = fixture("en", "light", fontScale = 2f)
         runBlocking { data.database.shared().saveWorkspace(state.copy(progress = journeyFixture().toString())) }
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("journey-home").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("journey-home").assertIsDisplayed()
         compose.onNodeWithTag("capture").assertIsDisplayed()
         screenshot("journey-native-home-large")
         compose.onNodeWithTag("household-together").performClick()
@@ -230,34 +230,12 @@ class SharedTaskUiTest {
         compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().assertExists()
     }
 
-    @Test fun gardenCanBeHiddenWhileAdventureAccessRemainsDuringReordering() {
-        val preferences = compose.activity.getSharedPreferences("appearance", 0)
-        val previous = preferences.getBoolean("world", true)
-        preferences.edit().putBoolean("world", true).commit()
-        try {
-            fixture("en", "light", fontScale = 1f)
-            compose.onNodeWithTag("household-world").assertIsDisplayed()
-            compose.onNodeWithTag("voice").assertTextContains("Speak a task", substring = true)
-            compose.onNodeWithTag("adventure-signpost").assertIsDisplayed()
-            screenshot("walkthrough-en-garden.png")
-            compose.onNodeWithTag("queue-tools").performClick()
-        compose.onNodeWithTag("queue-reorder").performClick()
-            compose.onNodeWithTag("household-world").assertDoesNotExist()
-            compose.onNodeWithTag("adventure-signpost").assertIsDisplayed()
-            compose.onNodeWithTag("reorder-done").performClick()
-            compose.onNodeWithTag("settings").performClick()
-            compose.onNodeWithTag("show-world").performScrollTo().performClick()
-            compose.onNodeWithTag("back").performClick()
-            compose.onNodeWithTag("household-world").assertDoesNotExist()
-        } finally { preferences.edit().putBoolean("world", previous).commit() }
-    }
-
-    @Test fun finnishGardenKeepsCaptureAndQueueWithinReach() {
+    @Test fun finnishListKeepsCaptureAndTasksWithinReach() {
         fixture("fi", "light", fontScale = 1f)
-        compose.onNodeWithTag("voice").assertTextContains("Puhu tehtävä", substring = true)
+        compose.onNodeWithTag("voice").assertContentDescriptionContains("Puhu tehtävä")
         compose.onNodeWithTag("capture").assertIsDisplayed()
         compose.onNodeWithText("Vie paperit kierrätykseen").assertIsDisplayed()
-        screenshot("walkthrough-fi-garden.png")
+        screenshot("walkthrough-fi-list.png")
     }
 
     @Test fun tomorrowCaptureExplainsPlacementAndPersistsUrgencyInEnglish() {
@@ -289,17 +267,15 @@ class SharedTaskUiTest {
             dao.saveBase(base.copy(snapshot = task.toString()))
             dao.saveProjection(SharedProjection(state.scope, task.getString("id"), task.toString()))
         }
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("original")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-creation").performScrollTo().assertTextContains("Alice", substring = true)
         compose.onNodeWithTag("task-last-change").performScrollTo().assertExists()
         screenshot("details-fi-attribution")
         menu("schedule")
         compose.onNodeWithTag("snooze-tomorrow").performScrollTo().performClick()
         compose.waitUntil(5_000) { runBlocking { data.database.shared().intents(state.scope).any { it.kind == "SetSnooze" } } }
-        menu("more")
-        compose.onNodeWithTag("task-claim").performScrollTo().assertIsNotEnabled()
-        menu("original")
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-snoozed-until", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("task-claim").assertDoesNotExist()
         compose.onNodeWithTag("task-last-change").performScrollTo().assertExists()
         screenshot("details-fi-snoozed")
     }
@@ -312,8 +288,7 @@ class SharedTaskUiTest {
         }
         val repository = SharedRepository(data.database, data.lease, state.scope, data.registrationId!!)
         runBlocking { repository.commit(repository.draft(id).copy(description = "Offline edit")) }
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("original")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-last-change").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("task-last-change").assertTextContains("Local change, Alice", substring = true)
         runBlocking {
@@ -328,8 +303,7 @@ class SharedTaskUiTest {
 
     @Test fun englishSplitInstructionsCanBeQueuedAndCancelledWithoutChangingParent() {
         val (data, state) = fixture("en", "light")
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.onNodeWithTag("split-instructions").performScrollTo().performTextInput("Separate paper and cardboard")
         compose.onNodeWithTag("split-generate").performScrollTo().performClick()
@@ -357,8 +331,7 @@ class SharedTaskUiTest {
             dao.saveBase(base.copy(snapshot = task.toString()))
             dao.saveProjection(SharedProjection(state.scope, task.getString("id"), task.toString()))
         }
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.onNodeWithTag("split-review").performScrollTo().performClick()
         compose.onNodeWithTag("split-item-0").performScrollTo().performTextReplacement("Kerää paperit keittiöstä")
@@ -383,8 +356,7 @@ class SharedTaskUiTest {
             repository.saveChecklistDraft(draft.copy(details = JSONObject().put("sourceDescription", "Private parent description")
                 .put("rows", JSONArray().put(JSONObject().put("text", "Private generated step").put("originalText", "Private generated step").put("selected", true))).toString()))
         }
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.onNodeWithTag("split-item-0").assertExists()
         if (dictating) {
@@ -419,14 +391,7 @@ class SharedTaskUiTest {
     private fun captureActions(language: String, scale: Float, appearance: String) {
         val (data, state) = fixture(language, appearance, fontScale = scale)
         val suffix = "$language-$appearance"
-        compose.onNodeWithText("Bun Do").assertIsDisplayed()
         compose.onNodeWithTag("settings").assertIsDisplayed().assertHasClickAction()
-        val rootBounds = compose.onRoot().getUnclippedBoundsInRoot()
-        if (scale < 1.6f && (rootBounds.bottom - rootBounds.top).value >= 600f) {
-            compose.onNodeWithTag("household-world").assertIsDisplayed()
-            compose.onNode(hasTestTag("world-rest") or hasTestTag("world-paperwork") or hasTestTag("world-joy") or hasTestTag("world-dojo"))
-                .assertHeightIsEqualTo(androidx.compose.ui.unit.Dp(112f))
-        }
         screenshot("capture-header-$suffix.png")
         compose.onNodeWithTag("capture").performClick()
         compose.onNodeWithTag("save").assertIsNotEnabled()
@@ -490,16 +455,16 @@ class SharedTaskUiTest {
 
     @Test fun cleanupPendingAndCancelStayUsableAtLargeFinnishText() {
         fixture("fi", "light", fontScale = 2f)
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
-        compose.onNodeWithTag("cleanup-request").performScrollTo().performClick()
+        compose.openTask("Vie paperit kierrätykseen")
+        menu("more")
+        compose.onNodeWithTag("cleanup-request").performClick()
         compose.waitUntil(5000) { compose.onAllNodes(hasTestTag("cleanup-cancel") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("cleanup-cancel").performScrollTo().assertIsEnabled()
         screenshot("cleanup-fi-pending")
         compose.onNodeWithTag("cleanup-cancel").performClick()
-        compose.waitUntil(5_000) { compose.onAllNodesWithTag("cleanup-request").fetchSemanticsNodes().isNotEmpty() }
-        menu("steps")
-        compose.onNodeWithTag("cleanup-request").performScrollTo().assertIsEnabled()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("cleanup-cancel").fetchSemanticsNodes().isEmpty() }
+        menu("more")
+        compose.onNodeWithTag("cleanup-request").assertIsEnabled()
     }
 
     @Test fun cleanupSuggestionCanBeComparedAndAppliedInEnglish() {
@@ -513,8 +478,7 @@ class SharedTaskUiTest {
             dao.saveBase(base.copy(snapshot = task.toString()))
             dao.saveProjection(SharedProjection(state.scope, task.getString("id"), task.toString()))
         }
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("cleanup-compare").performScrollTo().performClick()
         compose.onNodeWithTag("cleanup-apply").performScrollTo().assertIsEnabled()
         screenshot("cleanup-en-compare")
@@ -526,8 +490,7 @@ class SharedTaskUiTest {
 
     @Test fun finnishChecklistPreviewProgressAndChildNavigationAtLargeText() {
         val (data, state) = fixture("fi", "light", fontScale = 2f)
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("steps")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.onNodeWithTag("checklist-draft").performTextInput("Kerää paperit\nVie keräykseen")
         compose.runOnIdle {
@@ -540,23 +503,22 @@ class SharedTaskUiTest {
         screenshot("checklist-fi-preview-large.png")
         compose.onNodeWithTag("checklist-save").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Kerää paperit").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Kerää paperit").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Kerää paperit") and !hasTestTag("next-step-box")).performScrollTo().assertIsDisplayed()
         screenshot("checklist-fi-items-large.png")
         val children = runBlocking { SharedRepository(data.database, DataLease(), state.scope, state.registration).taskStates.first() }.filter { it.nullableString("parentId") != null }
         val first = children.single { it.getString("title") == "Kerää paperit" }.getString("id")
         compose.onNodeWithTag("checklist-check-$first").performScrollTo().performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Valmiit vaiheet: 1 / 2").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Valmiit vaiheet: 1 / 2").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithText("Kerää paperit").performScrollTo().performClick()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("1/2").performScrollTo().assertIsDisplayed()
+        compose.onNode(hasText("Kerää paperit") and !hasTestTag("next-step-box")).performScrollTo().performClick()
         compose.onNodeWithTag("checklist-parent").performScrollTo().performClick()
-        compose.waitUntil(15_000) { compose.onAllNodesWithText("Valmiit vaiheet: 1 / 2").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Valmiit vaiheet: 1 / 2").performScrollTo().assertIsDisplayed()
+        compose.waitUntil(15_000) { compose.onAllNodesWithText("1/2").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("1/2").performScrollTo().assertIsDisplayed()
     }
 
     @Test fun finnishClaimCompleteAndReopenKeepDetailsOpenAndHistoryReachable() {
         val (data, state) = fixture("fi", "light")
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
-        menu("more")
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-claim").performScrollTo().performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Alice tekee tätä").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Alice tekee tätä").performScrollTo().assertIsDisplayed()
@@ -567,10 +529,9 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("queue-filter").performClick()
         compose.onNodeWithTag("task-history-view").performClick()
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-reopen").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).any { it.kind == "ReopenTask" } } }
-        menu("more")
         compose.onNodeWithTag("task-claim").performScrollTo().assertIsDisplayed()
         assertEquals(listOf("ClaimTask", "CompleteTask", "ReopenTask"),
             runBlocking { data.database.shared().intents(state.scope).map { it.kind } })
@@ -578,7 +539,7 @@ class SharedTaskUiTest {
 
     @Test fun englishConfirmationRejectsAChangedClaimAndMoveButtonsNeedNoDragging() {
         val (data, state) = fixture("en", "light", claimed = true)
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-complete").performClick()
         compose.onNodeWithText("Bob is working on this task. Mark it complete anyway?").assertIsDisplayed()
         screenshot("tasks-en-light-confirm.png")
@@ -594,7 +555,7 @@ class SharedTaskUiTest {
         compose.onNodeWithText("The task changed or the action did not finish. Check its current state and try again.").assertIsDisplayed()
         assertTrue(runBlocking { data.database.shared().intents(state.scope).isEmpty() })
         menu("more")
-        compose.onNodeWithTag("task-later").performScrollTo().performClick()
+        compose.onNodeWithTag("task-later").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).size == 1 } }
         assertEquals("MoveTask", runBlocking { data.database.shared().intents(state.scope).single().kind })
         menu("more")
@@ -603,13 +564,13 @@ class SharedTaskUiTest {
 
     @Test fun englishDeleteUndoAndRecoveryView() {
         val (data, state) = fixture("en", "light")
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
+        compose.openTask("Vie paperit kierrätykseen")
         menu("more")
-        compose.onNodeWithTag("task-delete").performScrollTo().performClick()
+        compose.onNodeWithTag("task-delete").performClick()
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).size == 2 } }
         menu("more")
-        compose.onNodeWithTag("task-delete").performScrollTo().performClick()
+        compose.onNodeWithTag("task-delete").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).size == 3 } }
         compose.onNodeWithTag("edit").assertIsNotEnabled()
         compose.onNodeWithTag("back").performClick()
@@ -618,7 +579,7 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("task-deleted-view").performClick()
         compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().assertIsDisplayed()
         screenshot("deletion-recovery-en.png")
-        compose.onNodeWithText("Vie paperit kierrätykseen").performClick()
+        compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("task-restore").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).size == 4 } }
         assertEquals(listOf("DeleteTask", "RestoreTask", "DeleteTask", "RestoreTask"),
@@ -627,9 +588,9 @@ class SharedTaskUiTest {
 
     @Test fun finnishDeletedDetailsRemainReadable() {
         fixture("fi", "light", fontScale = 2.0f)
-        compose.onNodeWithText("Vie paperit kierrätykseen").performScrollTo().performClick()
+        compose.openTask("Vie paperit kierrätykseen")
         menu("more")
-        compose.onNodeWithTag("task-delete").performScrollTo().performClick()
+        compose.onNodeWithTag("task-delete").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-restore").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("task-restore").assertIsDisplayed()
         screenshot("deletion-detail-fi.png")
@@ -702,23 +663,23 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("reorder-done").performClick()
     }
 
-    @Test fun finnishLargeTextHasIllustratedDetailAndMotionInsteadOfThemeSwitch() {
+    @Test fun finnishLargeTextShowsTheReasonAndSettingsOfferMotionAndAppearance() {
         val (data, state) = fixture("fi", "light", fontScale = 2f)
         val repository = SharedRepository(data.database, data.lease, state.scope, data.registrationId!!)
         val id = runBlocking { repository.commit(repository.draft(InboxRepository.NEW_DRAFT).copy(title = "Varaa pyörän huolto", description = "Tarkista jarrut ja vaihteet.")) }
         compose.waitUntil(5000) { compose.onAllNodesWithText("Varaa pyörän huolto").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("queue").performScrollToNode(hasText("Varaa pyörän huolto"))
-        compose.onNodeWithText("Varaa pyörän huolto").performClick()
-        compose.onNodeWithTag("task-artwork").assertIsDisplayed()
-        compose.onNodeWithTag("task-creation").assertDoesNotExist()
-        compose.onNodeWithTag("task-last-change").assertDoesNotExist()
-        screenshot("finish-fi-large-art.png")
+        compose.openTask("Varaa pyörän huolto")
+        compose.onNodeWithText("Tarkista jarrut ja vaihteet.").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("task-creation").performScrollTo().assertIsDisplayed()
+        screenshot("finish-fi-large-detail.png")
         compose.onNodeWithTag("edit").assertIsDisplayed()
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("settings").performClick()
         compose.onNodeWithTag("decorative-motion").performClick()
         compose.onNodeWithTag("decorative-motion").assertIsOff()
-        compose.onNodeWithText("Tumma").assertDoesNotExist()
+        compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
+        compose.onNodeWithText("Tumma").assertIsDisplayed()
+        InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         screenshot("finish-fi-large-settings.png")
         compose.onNodeWithTag("decorative-motion").performClick()
         compose.onNodeWithTag("back").performClick()
@@ -804,7 +765,7 @@ class SharedTaskUiTest {
             var handle: android.view.accessibility.AccessibilityNodeInfo? = null
             compose.waitUntil(10_000) { handle = find(automation.rootInActiveWindow); handle != null }
             assertTrue(handle!!.contentDescription.toString().contains("Järjestä hylly"))
-            val move = handle!!.actionList.single { it.label?.toString() == "Move earlier" }
+            val move = handle!!.actionList.single { it.label?.toString() == "Move up" }
             assertTrue(handle!!.performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS))
             assertTrue(handle!!.performAction(move.id))
             compose.waitUntil(5000) { runBlocking { repository.taskStates.first().first().getString("id") == ids[1] } }
@@ -820,11 +781,13 @@ class SharedTaskUiTest {
         }
     }
 
+    /** Steps and history are part of the page. Only the rest needs a tap. */
     private fun menu(section: String) {
-        if (compose.onAllNodesWithTag("task-panel-close").fetchSemanticsNodes().isNotEmpty())
-            compose.onNodeWithTag("task-panel-close").performClick()
-        compose.onNodeWithTag("task-menu").performScrollTo().performClick()
-        compose.onNodeWithTag("task-menu-$section").performClick()
+        when (section) {
+            "more" -> compose.onNodeWithTag("task-menu").performClick()
+            "schedule" -> compose.onNodeWithTag("task-when").performClick()
+        }
+        compose.waitForIdle()
     }
 
     private fun screenshot(name: String) {

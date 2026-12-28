@@ -38,4 +38,9 @@ interface ReminderDao {
     // and window acknowledgements without keeping household text or relying on notification extras.
     @Query("DELETE FROM reminder_deliveries WHERE `key` LIKE 'visible:%'")
     suspend fun clearVisible()
+    // One row for each time this phone postponed a task: "moved:<scope>:<task>:<when>". Local on purpose.
+    @Query("SELECT `key` FROM reminder_deliveries WHERE `key` LIKE 'moved:%'")
+    fun observeMoves(): Flow<List<String>>
+    @Query("DELETE FROM reminder_deliveries WHERE `key` = (SELECT `key` FROM reminder_deliveries WHERE `key` LIKE :task || ':%' ORDER BY deliveredAt DESC LIMIT 1)")
+    suspend fun forgetLastMove(task: String)
 }

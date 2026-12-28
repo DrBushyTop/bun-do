@@ -16,11 +16,11 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.painterResource
@@ -31,9 +31,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import fi.bundo.R
 import fi.bundo.data.InboxTask
 import fi.bundo.data.SharedProtocol
+import fi.bundo.data.TaskBrief
 import fi.bundo.data.nullableString
 import kotlinx.coroutines.launch
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 /** Move buttons commit immediately. Only the current drag is a cancellable preview. */
 @Composable
@@ -47,11 +51,16 @@ internal fun SharedQueue(
     defaultView: Boolean,
     personal: Boolean,
     notices: @Composable () -> Unit,
+    settings: @Composable () -> Unit,
+    moves: Map<String, Int> = emptyMap(),
+    /** Tasks whose reminder time has come. They lead the day until handled, whatever happened to the notification. */
+    waiting: Set<String> = emptySet(),
+    onMove: (String) -> Unit = {},
+    onEdit: (String, String) -> Unit = { _, _ -> },
     onReorder: (Boolean) -> Unit = {},
 ) {
     val resources = LocalResources.current
     val compact = shortWorldWindow()
-    val context = LocalContext.current
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val byId = ordered.associateBy { it.getString("id") }
@@ -91,6 +100,15 @@ internal fun SharedQueue(
             filter == "unclaimed" && claimant == null || filter == "mine" && claimant != null && claimant == membership?.optString("me")
         }
     }
+    val today = LocalDate.now(ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"))
+    val grouped = !reorder && defaultView
+    val groups = if (!grouped) listOf<Pair<TaskGroup?, List<InboxTask>>>(null to shown) else shown.groupBy { row ->
+        val task = checkNotNull(byId[row.id])
+        TaskGroup.of(task.optJSONObject("due")?.let { dueDate(it, today) }, task.optBoolean("urgent"), row.id in waiting, today)
+    }.toSortedMap().map { (group, tasks) -> group to tasks.sortedByDescending { it.id in waiting } }
+    // One task is always open, so the list never shows only titles.
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    val openId = if (!grouped) null else chosen?.takeIf { id -> shown.any { it.id == id } } ?: groups.firstOrNull()?.second?.firstOrNull()?.id
     fun move(id: String, delta: Int) {
         if (!enabled || dragId != null) return
         val index = fullIds.indexOf(id)
@@ -116,13 +134,17 @@ internal fun SharedQueue(
         } else false
     }) {
         // Outside the scrolling list so controls remain reachable during a long reorder.
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.weight(1f)) { audience() }
+        Column(Modifier.testTag("household-header")) {
+            Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(painterResource(R.drawable.bun_do), null, Modifier.size(30.dp), tint = MaterialTheme.colorScheme.primary)
+                Column(Modifier.weight(1f)) {
+                    if (LocalDensity.current.fontScale < 1.6f) Text(dayTitle(today), Modifier.padding(start = 10.dp, top = 4.dp).testTag("queue-day"),
+                        style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    audience()
+                }
                 Box {
-                    IconButton(onClick = { more = false; menu = true }, enabled = !reorder, modifier = Modifier.testTag("queue-filter")) {
-                        Icon(painterResource(R.drawable.filter_tasks), stringResource(R.string.queue_filter))
-                    }
+                    IconAction(R.drawable.ic_sliders_horizontal, stringResource(R.string.queue_filter), { more = false; menu = true },
+                        Modifier.testTag("queue-filter"), enabled = !reorder)
                     DropdownMenu(menu, { menu = false }) {
                         Text(stringResource(R.string.queue_status), Modifier.padding(horizontal = 16.dp, vertical = 8.dp), style = MaterialTheme.typography.labelLarge)
                         viewChoices { menu = false }
@@ -138,26 +160,31 @@ internal fun SharedQueue(
                     }
                 }
                 if (reorder) TextButton(onClick = ::finishMode, modifier = Modifier.testTag("reorder-done")) { Text(stringResource(R.string.reorder_done)) }
-                else Box {
-                    IconButton(onClick = { menu = false; more = true }, modifier = Modifier.testTag("queue-tools")) {
-                        Icon(Icons.Outlined.MoreVert, stringResource(R.string.queue_tools))
+                else {
+                    Box {
+                        IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.queue_tools), { menu = false; more = true }, Modifier.testTag("queue-tools"))
+                        DropdownMenu(more, { more = false }) {
+                            if (enabled && full.size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.reorder_queue)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.reorder), null) }, modifier = Modifier.testTag("queue-reorder"),
+                                onClick = { more = false; filter = "all"; onFullQueue(); reorder = true })
+                            moreActions { more = false }
+                        }
                     }
-                    DropdownMenu(more, { more = false }) {
-                        if (enabled && full.size > 1) DropdownMenuItem(text = { Text(stringResource(R.string.reorder_queue)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.reorder), null) }, modifier = Modifier.testTag("queue-reorder"),
-                            onClick = { more = false; filter = "all"; onFullQueue(); reorder = true })
-                        moreActions { more = false }
-                    }
+                    settings()
                 }
             }
+            Column(Modifier.padding(horizontal = 16.dp)) {
             val assignment = if (personal || filter == "all") null else stringResource(if (filter == "mine") R.string.filter_mine else R.string.filter_unclaimed)
-            Text(listOfNotNull(viewLabel, assignment, pluralStringResource(R.plurals.task_count, shown.size, shown.size)).joinToString(" · "),
-                Modifier.padding(start = 12.dp, bottom = 8.dp).testTag("queue-summary").semantics { heading() },
+            // The plain list explains itself. Any other view says what it is.
+            if (reorder || !defaultView || assignment != null) Text(
+                listOfNotNull(viewLabel, assignment, pluralStringResource(R.plurals.task_count, shown.size, shown.size)).joinToString(" · "),
+                Modifier.padding(vertical = 6.dp).testTag("queue-summary").semantics { heading() },
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (reorder && !compact) Text(stringResource(R.string.reorder_help), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall)
+            if (reorder && !compact) Text(stringResource(R.string.reorder_help), style = MaterialTheme.typography.bodySmall)
             if (reorder && dragId != null) TextButton(onClick = ::cancelDrag, modifier = Modifier.testTag("reorder-cancel")) { Text(cancel) }
             if (announcement.isNotEmpty()) Text(announcement,
                 Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall)
+            }
         }
         LazyColumn(state = list, modifier = Modifier.weight(1f).testTag("queue"),
             contentPadding = PaddingValues(bottom = 24.dp)) {
@@ -168,9 +195,17 @@ internal fun SharedQueue(
             if (shown.isEmpty()) item {
                 QueueEmptyState(filtered = !defaultView || !personal && filter != "all")
             }
-            itemsIndexed(shown, key = { _, it -> it.id }) { index, task ->
+            groups.forEach { (group, tasks) ->
+            if (group != null) item(key = "group-$group") {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp).testTag("group-${group.name.lowercase()}"),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel(stringResource(group.title))
+                    Text("${tasks.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.outline)
+                }
+            }
+            itemsIndexed(tasks, key = { _, it -> it.id }) { index, task ->
                 val state = checkNotNull(byId[task.id])
-                val position = stringResource(R.string.queue_position, index + 1, shown.size)
+                val position = stringResource(R.string.queue_position, index + 1, tasks.size)
                 val canComplete = enabled && !reorder && membership?.nullableString("me") != null &&
                     !state.optBoolean("isChecklist") && state.isNull("deletion") && state.optString("lifecycle", "OPEN") == "OPEN" &&
                     !fi.bundo.data.SharedChecklistActions.snoozed(state, byId)
@@ -184,9 +219,11 @@ internal fun SharedQueue(
                                 onDragEnd = { if (distance > size.width * .4f) currentComplete(); distance = 0f },
                                 onHorizontalDrag = { change, amount -> change.consume(); distance += amount })
                         })) {
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    if (!reorder) QueueTask(task, state, byId, membership, openId == task.id, grouped, today, moves[task.id] ?: 0, enabled,
+                        onComplete = if (canComplete) ({ currentComplete() }) else null, onTap = { if (grouped && openId != task.id) chosen = task.id else onOpen(task.id) },
+                        onOpen = { onOpen(task.id) }, onMove = { onMove(task.id) }, onEdit = { onEdit(task.id, it) }, onAction = onAction)
+                    else Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        if (reorder) {
                             val currentStart by rememberUpdatedState {
                                 if (enabled) {
                                     basis = fullIds; preview = fullIds; dragId = task.id; displayed = state.toString()
@@ -227,7 +264,7 @@ internal fun SharedQueue(
                                     customActions = buildList {
                                         if (enabled && dragId == null) {
                                             if (index > 0) add(CustomAccessibilityAction(earlier) { move(task.id, -1); true })
-                                            if (index < shown.lastIndex) add(CustomAccessibilityAction(later) { move(task.id, 1); true })
+                                            if (index < tasks.lastIndex) add(CustomAccessibilityAction(later) { move(task.id, 1); true })
                                         }
                                         if (dragId != null) add(CustomAccessibilityAction(cancel) { cancelDrag(); true })
                                     }
@@ -246,31 +283,20 @@ internal fun SharedQueue(
                                 }, contentAlignment = Alignment.Center) {
                                 Icon(painterResource(R.drawable.drag_handle), null, tint = MaterialTheme.colorScheme.primary)
                             }
-                        } else TaskCue(task.title)
-                        TextButton(onClick = { onOpen(task.id) }, enabled = !reorder,
-                            shape = RectangleShape,
-                            contentPadding = PaddingValues(0.dp), modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(task.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                if (!reorder) {
-                                    SharedTaskSummary(state, membership)
-                                    ChecklistProgress(state, byId)
-                                } else Text(position, style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                        if (canComplete) IconButton(onClick = { currentComplete() }, modifier = Modifier.testTag("queue-complete-${task.id}")) {
-                            Icon(painterResource(R.drawable.action_check), complete)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(task.title, style = MaterialTheme.typography.titleMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                            Text(position, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     if (reorder) Row(Modifier.padding(start = 64.dp, end = 16.dp)) {
                         TextButton(onClick = { move(task.id, -1) }, enabled = enabled && index > 0 && dragId == null,
                             modifier = Modifier.testTag("reorder-earlier-${task.id}")) { Text(earlier) }
-                        TextButton(onClick = { move(task.id, 1) }, enabled = enabled && index < shown.lastIndex && dragId == null,
+                        TextButton(onClick = { move(task.id, 1) }, enabled = enabled && index < tasks.lastIndex && dragId == null,
                             modifier = Modifier.testTag("reorder-later-${task.id}")) { Text(later) }
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                    if (reorder || openId != task.id) HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                 }
+            }
             }
         }
     }
@@ -283,4 +309,50 @@ internal fun SharedQueue(
             }) { Text(complete) } },
             dismissButton = { TextButton(onClick = { confirmation = null }) { Text(stringResource(R.string.back)) } })
     }
+}
+
+@Composable
+private fun dayTitle(today: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val narrow = with(androidx.compose.ui.platform.LocalDensity.current) { androidx.compose.ui.platform.LocalWindowInfo.current.containerSize.width.toDp() } < 400.dp
+    val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, if (narrow) "EEEdMMM" else "EEEEdMMM")
+    return today.format(DateTimeFormatter.ofPattern(pattern, locale)).replaceFirstChar { it.titlecase(locale) }
+}
+
+@Composable
+private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONObject>, membership: JSONObject?, open: Boolean, grouped: Boolean, today: LocalDate,
+    moves: Int, enabled: Boolean, onComplete: (() -> Unit)?, onTap: () -> Unit, onOpen: () -> Unit, onMove: () -> Unit, onEdit: (String) -> Unit, onAction: (SharedTaskAction) -> Unit) {
+    val brief = remember(row.description) { TaskBrief.parse(row.description) }
+    val links = remember(row.description) { TaskBrief.linksIn(row.description) }
+    val checklist = task.optBoolean("isChecklist")
+    val done = task.optString("lifecycle", "OPEN") != "OPEN"
+    val claimant = taskClaimant(task, membership)?.takeIf { !done }
+    val late = task.optJSONObject("due")?.let { dueDate(it, today) }?.takeIf { !done && it < today }
+    TaskItem(row.title, brief.why, sharedNextStep(task, tasks), links, open, onTap, enabled = true, done = done,
+        tapLabel = stringResource(if (grouped && !open) R.string.task_open_here else R.string.task_row_action),
+        leading = {
+            if (checklist) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(R.drawable.ic_list_checks), null, Modifier.size(21.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else TaskCheckbox(task.optString("lifecycle") == "COMPLETED", stringResource(R.string.task_complete), onComplete?.let { complete -> { _ -> complete() } },
+                Modifier.testTag("queue-complete-${row.id}"))
+        },
+        trailing = {
+            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                if (checklist) ChecklistProgress(task, tasks)
+                if (!task.isNull("deletion") || done) SharedClosedSummary(task, membership, short = true)
+                else if (late != null) Badge(checkNotNull(lateLabel(late, today)), tone = Tone.WARN)
+                else task.optJSONObject("due")?.let { Text(dueLabel(it), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            if (claimant != null) memberName(membership, claimant).let { Avatar(it, stringResource(R.string.task_claimed_by, it)) }
+        },
+        badges = { SharedTaskSummary(task, membership, moves); if (checklist) ChecklistProgress(task, tasks) },
+        onAddNext = if (enabled) ({ onEdit("next") }) else null,
+        actions = {
+            OutlinedButton(onClick = onMove, enabled = enabled, modifier = Modifier.testTag("queue-move")) { Text(stringResource(R.string.task_move_when)) }
+            if (claimant == null && !checklist && membership?.optJSONArray("members")?.let { it.length() > 1 } == true && onComplete != null)
+                OutlinedButton(onClick = { onAction(SharedTaskAction("ClaimTask", task.toString())) }, modifier = Modifier.testTag("queue-claim")) {
+                    Text(stringResource(R.string.task_claim))
+                }
+            TextButton(onClick = onOpen, modifier = Modifier.testTag("queue-details")) { Text(stringResource(R.string.task_details)) }
+        })
 }

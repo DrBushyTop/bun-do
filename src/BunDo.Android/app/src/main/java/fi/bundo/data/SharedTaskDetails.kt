@@ -121,6 +121,14 @@ internal object SharedTaskDetails {
     fun dependencies(intent: SharedIntent): List<String> = intent.details?.let(::JSONObject)?.optJSONObject("after")?.let { after ->
         after.keys().asSequence().map(after::getString).toList()
     }.orEmpty()
+    /** True when an edit pushes an existing deadline later. Naming a first date or pulling one closer is not a delay. */
+    fun postponed(old: JSONObject?, edit: String?): Boolean {
+        val due = edit?.let(::JSONObject)?.optJSONObject("due") ?: return false
+        val before = old?.getString("localDate") ?: return false
+        val after = due.getString("localDate")
+        val times = old.nullableString("localTime") to due.nullableString("localTime")
+        return after > before || after == before && times.first != null && times.second != null && times.second!! > times.first!!
+    }
     fun writes(intent: SharedIntent) = intent.details?.let(::JSONObject)?.let { details ->
         listOf("due", "urgent").filter(details::has)
     }.orEmpty()

@@ -15,6 +15,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.material3.CircularProgressIndicator
+import fi.bundo.reminders.OpenTask
 import fi.bundo.ui.AccountScreen
 import fi.bundo.ui.HouseholdScreen
 import fi.bundo.identity.SignInModel
@@ -47,18 +48,27 @@ class MainActivity : AppCompatActivity() {
         intent.data = null
     }
 
+    private val openTask = kotlinx.coroutines.flow.MutableStateFlow<OpenTask?>(null)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        OpenTask.from(intent)?.let { openTask.value = it }
         acceptInvitation(intent)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        // Native date/time pickers follow the same light-only V1 direction as Compose.
-        delegate.localNightMode = androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
+        // Native date and time pickers follow the same choice as Compose.
+        fun night(value: String) { delegate.localNightMode = when (value) {
+            "light" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_NO
+            "dark" -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES
+            else -> androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+        } }
+        night(preferences.getString("theme", "system")!!)
         super.onCreate(savedInstanceState)
         acceptInvitation(intent)
+        if (savedInstanceState == null) openTask.value = OpenTask.from(intent)
         enableEdgeToEdge()
-        val preferences = getSharedPreferences("appearance", MODE_PRIVATE)
         val accounts = (application as BunDoApplication).accounts
         val welcome = (application as BunDoApplication).welcome
         setContent {
@@ -76,8 +86,20 @@ class MainActivity : AppCompatActivity() {
                 if (progress.visible && progress.link.isNotBlank()) { showAccount = false; showHouseholds = false }
             }
             var appearance by remember { mutableStateOf(preferences.getString("theme", "system")!!) }
+            fun choose(value: String) { preferences.edit { putString("theme", value) }; appearance = value; night(value) }
+            val opening by openTask.collectAsStateWithLifecycle()
+            // A reminder can belong to another household than the one on screen, and may arrive before the account is ready.
+            androidx.compose.runtime.LaunchedEffect(opening, account?.lease?.generation) {
+                val target = opening ?: return@LaunchedEffect
+                val data = account?.takeIf { it.identity != null } ?: return@LaunchedEffect
+                val workspace = data.database.shared().workspace(target.scope)
+                if (workspace == null || workspace.registration != data.registrationId || workspace.blocked != null) { openTask.value = null; return@LaunchedEffect }
+                showAccount = false; showHouseholds = false
+                if (data.selectedWorkspace.value?.scope != target.scope)
+                    data.selectHousehold(workspace.workspaceId, workspace.epoch, workspace.name, workspace.personal)
+            }
             fi.bundo.ui.HouseholdMotionProvider {
-            BunDoTheme("light") {
+            BunDoTheme(appearance) {
                 val lightBars = MaterialTheme.colorScheme.surface.luminance() > 0.5f
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -109,11 +131,11 @@ class MainActivity : AppCompatActivity() {
                 val selected by data.selectedWorkspace.collectAsStateWithLifecycle()
                 if (selected != null) {
                     SharedWorkspaceScreen(data, selected!!, appearance, {
-                        preferences.edit { putString("theme", it) }
-                        appearance = it
+                        choose(it)
                     }, { accountPage = "account"; showAccount = true }, onWelcome = welcome::reopen,
                         onReminders = { accountPage = "reminders"; showAccount = true },
-                        onRecovery = { accountPage = "recovery"; showAccount = true })
+                        onRecovery = { accountPage = "recovery"; showAccount = true },
+                        openTask = opening, onTaskOpened = { openTask.value = null })
                 } else {
                 val model: InboxViewModel = viewModel(key = data.lease.generation, factory = viewModelFactory {
                     initializer {
@@ -127,8 +149,7 @@ class MainActivity : AppCompatActivity() {
                     model = model,
                     appearance = appearance,
                     onAppearance = {
-                        preferences.edit { putString("theme", it) }
-                        appearance = it
+                        choose(it)
                     },
                     voice = data.voice,
                     onAccount = { accountPage = "account"; showAccount = true },

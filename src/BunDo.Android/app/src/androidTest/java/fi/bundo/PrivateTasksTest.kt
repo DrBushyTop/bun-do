@@ -75,7 +75,7 @@ class PrivateTasksTest {
         compose.onNodeWithTag("description").performTextInput("Private notes")
         compose.onNodeWithTag("task-audience").performClick()
         compose.onNodeWithTag("audience-private").performClick()
-        compose.waitUntil(5_000) { data.selectedWorkspace.value?.personal == true }
+        compose.waitUntil(5_000) { data.selectedWorkspace.value?.personal == true && compose.onAllNodesWithTag("title").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("title").assertTextContains("My private appointment")
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
@@ -148,9 +148,8 @@ class PrivateTasksTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-row-$id").fetchSemanticsNodes().isNotEmpty() }
         screenshot("$language-queue")
-        compose.onNodeWithTag("queue-row-$id").performClick()
+        compose.openTask("Plan a quiet birthday dinner")
         compose.onNodeWithTag("task-menu").performClick()
-        compose.onNodeWithTag("task-menu-more").performClick()
         compose.onNodeWithTag("task-change-visibility").performScrollTo().assertIsDisplayed()
         screenshot("$language-actions")
         compose.onNodeWithTag("task-change-visibility").performClick()
@@ -158,7 +157,7 @@ class PrivateTasksTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().size >= 2 }
         compose.onAllNodesWithText(label).filterToOne(hasClickAction()).assertIsDisplayed()
         compose.onNodeWithText(if (language == "fi") "Avoin" else "Open").assertExists()
-        compose.onNode(hasText("Europe/Helsinki", substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNode(hasText(if (language == "fi") "15.10." else "Oct 15", substring = true) and hasAnyAncestor(isDialog())).assertExists()
         screenshot("$language-preview")
         compose.onNodeWithText(if (language == "fi") "Takaisin" else "Back").performClick()
         compose.onNodeWithTag("back").performClick()

@@ -11,11 +11,19 @@
     <string name="reminders_time_hint">Uses each deadline\'s saved time zone.</string>
     <string name="reminders_offline">While offline, this device may remind you about work someone else has finished. It checks again after syncing.</string>
     <string name="reminders_failed">Could not save reminders. Try again.</string>
-    <string name="reminders_waiting">Household tasks are due</string>
-    <plurals name="reminders_more">
-        <item quantity="one">And %1$d more</item>
-        <item quantity="other">And %1$d more</item>
+    <plurals name="reminders_waiting">
+        <item quantity="one">%1$d task is waiting</item>
+        <item quantity="other">%1$d tasks are waiting</item>
     </plurals>
+    <plurals name="reminders_decide">
+        <item quantity="one">Moved %1$d time. Pick a day, or let it go.</item>
+        <item quantity="other">Moved %1$d times. Pick a day, or let it go.</item>
+    </plurals>
+    <string name="reminders_now">This is due now.</string>
+    <string name="reminders_done">Done</string>
+    <string name="reminders_hour">1 hour</string>
+    <string name="reminders_pick_day">Pick a day</string>
+    <string name="reminders_open_link">Open %1$s</string>
     <string name="reminders_due">Due</string>
     <string name="reminders_due_empty">No tasks are due right now. Snoozed tasks return when their snooze ends.</string>
 </resources>

@@ -5,7 +5,6 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -28,6 +27,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.bundo.R
+import fi.bundo.data.TaskBrief
 import fi.bundo.data.VoiceDraft
 import fi.bundo.data.VoiceTarget
 import fi.bundo.speech.VoiceController
@@ -169,59 +169,72 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
     val scroll = rememberScrollState()
     val proposal = state.revision
     val draft = initial
-    LaunchedEffect(id, proposal, draft.items) { scroll.scrollTo(0) }
-    val accepted = draft.normalized()
+    val dated = allowItems && !useDraft
+    val today = remember(id) { java.time.LocalDate.now() }
+    // The fields keep what is being typed. Only a change from elsewhere, such as an accepted revision, replaces it.
+    var brief by remember(id) { mutableStateOf(TaskBrief.parse(draft.description)) }
+    var written by remember(id) { mutableStateOf(draft.description) }
+    if (written != draft.description) { brief = TaskBrief.parse(draft.description); written = draft.description }
+    fun change(next: TaskBrief) { brief = next; written = next.compose(); controller.editReview(id, draft.copy(description = written)) }
+    LaunchedEffect(id, proposal) { scroll.scrollTo(0) }
+    val accepted = draft.normalized().let { if (dated) it.withDue(today) else it }
     BoxWithConstraints(Modifier.widthIn(max = 840.dp).fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val short = maxHeight < 480.dp
-        val sideScene = short && maxWidth >= 600.dp
         Column(Modifier.fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.back)) }
-                    Text(stringResource(if (proposal == null) R.string.voice_review else R.string.voice_revision_preview),
-                        Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    if (proposal == null) IconButton(onClick = { panel = "edit" }, modifier = Modifier.testTag("voice-review-edit")) {
-                        Icon(Icons.Outlined.Edit, stringResource(R.string.edit_task))
+            Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Outlined.Close, stringResource(R.string.back)) }
+                Text(stringResource(if (proposal == null) R.string.voice_review else R.string.voice_revision_preview),
+                    Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                Box {
+                    IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.task_actions_menu), { menu = true }, Modifier.testTag("voice-review-menu"))
+                    DropdownMenu(menu, { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.voice_discard_draft)) }, onClick = { menu = false; panel = "discard" })
+                        DropdownMenuItem(text = { Text(stringResource(R.string.voice_original)) }, onClick = { menu = false; panel = "original" })
                     }
-                    Box {
-                        IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, stringResource(R.string.task_actions_menu)) }
-                        DropdownMenu(menu, { menu = false }) {
-                            DropdownMenuItem(text = { Text(stringResource(R.string.voice_discard_draft)) }, onClick = { menu = false; panel = "discard" })
-                            DropdownMenuItem(text = { Text(stringResource(R.string.voice_original)) }, onClick = { menu = false; panel = "original" })
+                }
+            }
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("voice-review-content"), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    if (state.message.isNotEmpty()) Text(stringResource(voiceMessageResource(state.message)), color = MaterialTheme.colorScheme.error)
+                    if (proposal == null) {
+                        OutlinedTextField(draft.title, { controller.editReview(id, draft.copy(title = it)) }, label = { Text(stringResource(R.string.task_title)) },
+                            textStyle = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().testTag("voice-review-title"))
+                        OutlinedTextField(brief.next, { change(brief.copy(next = it)) }, label = { Text(stringResource(R.string.task_next)) },
+                            placeholder = { Text(stringResource(R.string.task_next_hint)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-next"))
+                        OutlinedTextField(brief.why, { change(brief.copy(why = it)) }, label = { Text(stringResource(R.string.task_why)) },
+                            placeholder = { Text(stringResource(R.string.task_why_question)) }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("voice-review-description"))
+                        if (dated) Column(Modifier.testTag("voice-review-when"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionLabel(stringResource(R.string.task_when))
+                            val due = draft.due(today)
+                            val date = due.substringBefore('T').ifEmpty { null }?.let(java.time.LocalDate::parse)
+                            val time = due.substringAfter('T', "")
+                            DayChips(date, today, true) { day ->
+                                controller.editReview(id, draft.copy(dueDate = listOf(day.toString(), time).filter(String::isNotEmpty).joinToString("T")))
+                            }
+                            if (date != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (time.isNotEmpty()) Badge(time, tone = Tone.TONAL, icon = R.drawable.ic_calendar)
+                                TextButton(onClick = { controller.editReview(id, draft.copy(dueDate = "")) }, modifier = Modifier.testTag("voice-review-no-date")) {
+                                    Text(stringResource(R.string.detail_remove_due))
+                                }
+                            }
                         }
+                        if (allowItems) OutlinedTextField(draft.items.joinToString("\n"), { controller.editReview(id, draft.copy(items = it.lines())) },
+                            label = { Text(stringResource(R.string.voice_review_items)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-items"))
+                        OutlinedTextField(brief.links, { change(brief.copy(links = it)) }, label = { Text(stringResource(R.string.task_links)) },
+                            placeholder = { Text(stringResource(R.string.task_links_hint)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-links"))
+                    } else {
+                        val after = proposal.after
+                        if (draft.title != after.title) RevisionChange(stringResource(R.string.task_title), draft.title, after.title)
+                        if (draft.description != after.description) RevisionChange(stringResource(R.string.task_details), draft.description, after.description)
+                        if (draft.items != after.items) RevisionChange(stringResource(R.string.checklist_title),
+                            draft.items.joinToString("\n"), after.items.joinToString("\n"))
+                        if (draft.title == after.title && draft.description == after.description && draft.items == after.items)
+                            Text(stringResource(R.string.voice_revision_unchanged))
                     }
-                }
-            val content: @Composable () -> Unit = {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (state.message.isNotEmpty()) Text(stringResource(voiceMessageResource(state.message)), color = MaterialTheme.colorScheme.error)
-                if (proposal == null) {
-                    Text(draft.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
-                    if (draft.description.isNotEmpty()) Text(draft.description)
-                    if (accepted.items.isNotEmpty()) {
-                        Text(stringResource(R.string.checklist_title), style = MaterialTheme.typography.titleMedium)
-                        accepted.items.forEachIndexed { index, item -> Text("${index + 1}. $item", Modifier.testTag("voice-draft-step-$index")) }
-                    }
-                } else {
-                    val after = proposal.after
-                    if (draft.title != after.title) RevisionChange(stringResource(R.string.task_title), draft.title, after.title)
-                    if (draft.description != after.description) RevisionChange(stringResource(R.string.description_optional), draft.description, after.description)
-                    if (draft.items != after.items) RevisionChange(stringResource(R.string.checklist_title),
-                        draft.items.joinToString("\n"), after.items.joinToString("\n"))
-                    if (draft.title == after.title && draft.description == after.description && draft.items == after.items)
-                        Text(stringResource(R.string.voice_revision_unchanged))
-                }
-            }            }
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("voice-review-content"),
-                horizontalAlignment = Alignment.CenterHorizontally) {
-                if (sideScene) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    Box(Modifier.weight(1f)) { content() }
-                    Box(Modifier.width(220.dp).padding(top = 16.dp, end = 16.dp)) { TaskArtwork(draft.title, height = 160.dp) }
-                } else {
-                    TaskArtwork(draft.title, height = if (short) 96.dp else 220.dp)
-                    content()
                 }
             }
         HorizontalDivider()
-        FlowRow(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(16.dp),
+        FlowRow(Modifier.widthIn(max = 720.dp).fillMaxWidth().align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 10.dp),
             maxItemsInEachRow = if (short) 2 else 1, horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (proposal != null) {
@@ -240,18 +253,12 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
         }
     }
     if (panel.isNotEmpty()) AlertDialog(onDismissRequest = { panel = "" },
-        title = { Text(stringResource(when (panel) { "edit" -> R.string.edit_task; "original" -> R.string.voice_original; "discard" -> R.string.voice_discard_draft; else -> R.string.voice_revision_question })) },
+        title = { Text(stringResource(when (panel) { "original" -> R.string.voice_original; "discard" -> R.string.voice_discard_draft; else -> R.string.voice_revision_question })) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (panel) {
                     "original" -> Text(draft.transcript)
                     "discard" -> Text(stringResource(R.string.voice_discard_confirm))
-                    "edit" -> {
-                        OutlinedTextField(draft.title, { controller.editReview(id, draft.copy(title = it)) }, label = { Text(stringResource(R.string.task_title)) }, modifier = Modifier.testTag("voice-review-title"))
-                        OutlinedTextField(draft.description, { controller.editReview(id, draft.copy(description = it)) }, label = { Text(stringResource(R.string.description_optional)) }, modifier = Modifier.testTag("voice-review-description"))
-                        if (allowItems) OutlinedTextField(draft.items.joinToString("\n"), { controller.editReview(id, draft.copy(items = it.lines())) },
-                            label = { Text(stringResource(R.string.voice_review_items)) }, modifier = Modifier.testTag("voice-review-items"))
-                    }
                     else -> {
                         Text(stringResource(R.string.voice_revision_hint))
                         OutlinedTextField(instruction, { if (fi.bundo.data.InboxLimits.length(it) <= fi.bundo.data.InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },

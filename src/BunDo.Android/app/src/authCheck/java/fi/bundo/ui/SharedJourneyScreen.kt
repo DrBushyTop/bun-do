@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -80,20 +79,6 @@ internal fun SharedJourneyScreen(progress: String?, busy: Boolean, failed: Boole
             }
         }
     }
-    }
-}
-
-@Composable
-internal fun JourneyHomeProgress(journey: JourneyProgress, onOpen: () -> Unit) {
-    val description = pluralStringResource(R.plurals.journey_progress, journey.completionsPerLocation,
-        journey.locationCompletions, journey.completionsPerLocation)
-    TextButton(onClick = onOpen, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("journey-home")) {
-        Icon(painterResource(R.drawable.bun_do), null, Modifier.size(24.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(locationName(journey.locationId, journey.locationIndex), Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        Text("${journey.locationCompletions} / ${journey.completionsPerLocation}",
-            Modifier.semantics { contentDescription = description },
-            style = MaterialTheme.typography.labelLarge)
     }
 }
 

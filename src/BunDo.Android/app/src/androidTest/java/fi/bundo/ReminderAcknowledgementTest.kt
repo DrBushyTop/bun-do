@@ -20,13 +20,12 @@ import java.util.UUID
 class ReminderAcknowledgementTest {
     private class Sink : ReminderSink {
         var posts = 0
-        var shown = false
         override fun permitted() = true
-        override fun cancel() { shown = false }
-        override fun visible() = shown
+        override fun cancel() {}
+        override fun remove(keys: Set<String>, waiting: Int) {}
         override fun schedule(at: Instant?) {}
-        override fun post(candidates: List<ReminderCandidate>, window: Long, silent: Boolean): Boolean {
-            posts++; shown = true; return true
+        override fun post(candidates: List<ReminderCandidate>, waiting: Int, silent: Boolean): Set<String> {
+            posts++; return candidates.map { it.key }.toSet()
         }
     }
 

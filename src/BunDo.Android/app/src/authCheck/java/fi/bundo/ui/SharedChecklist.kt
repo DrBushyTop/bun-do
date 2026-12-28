@@ -27,52 +27,56 @@ internal fun ChecklistProgress(task: JSONObject, tasks: Map<String, JSONObject>)
     if (!task.optBoolean("isChecklist")) return
     val eligible = SharedChecklistActions.childIds(task).mapNotNull(tasks::get)
         .filter { it.isNull("deletion") && it.optString("lifecycle", "OPEN") != "CANCELLED" }
-    Text(stringResource(R.string.checklist_progress, eligible.count { it.optString("lifecycle") == "COMPLETED" }, eligible.size),
-        style = MaterialTheme.typography.bodyMedium)
+    val done = eligible.count { it.optString("lifecycle") == "COMPLETED" }
+    val description = stringResource(R.string.checklist_progress, done, eligible.size)
+    Text("$done/${eligible.size}", Modifier.testTag("checklist-progress").semantics { contentDescription = description },
+        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
+/** Steps are ticked right on the task's page. */
 @Composable
 internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, membership: JSONObject?, enabled: Boolean,
-    onOpen: (String) -> Unit, onAdd: () -> Unit, onAction: (SharedTaskAction) -> Unit,
-    actionsOnly: Boolean = false) {
+    onOpen: (String) -> Unit, onAdd: () -> Unit, onAction: (SharedTaskAction) -> Unit) {
     var confirmation by remember(task.getString("id")) { mutableStateOf<SharedTaskAction?>(null) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (!actionsOnly) {
-        task.nullableString("parentId")?.let { parent ->
-            SettingsNavigationRow(stringResource(R.string.checklist_parent), { onOpen(parent) }, Modifier.testTag("checklist-parent"))
-        }
-        if (task.optBoolean("isChecklist")) {
-            Text(stringResource(R.string.checklist_title), style = MaterialTheme.typography.titleMedium)
-            ChecklistProgress(task, tasks)
+    val checklist = task.optBoolean("isChecklist")
+    val aiSplit = task.optJSONObject("cleanup")?.takeIf { it.optString("mode") == "SPLIT" }?.optString("status")
+    val canAdd = task.isNull("parentId") && task.isNull("deletion") && (task.optString("lifecycle", "OPEN") == "OPEN" || task.optBoolean("emptyChecklist"))
+    if (!checklist && !canAdd) return
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (checklist) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionLabel(stringResource(R.string.checklist_title))
+                ChecklistProgress(task, tasks)
+            }
+            if (task.optBoolean("emptyChecklist")) Text(stringResource(R.string.checklist_empty), style = MaterialTheme.typography.bodyMedium)
             for (child in SharedChecklistActions.childIds(task).mapNotNull(tasks::get).filter { it.isNull("deletion") }) {
                 val id = child.getString("id")
-                val toggleLabel = stringResource(R.string.checklist_toggle, child.getString("title"))
                 val completed = child.optString("lifecycle", "OPEN") == "COMPLETED"
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Checkbox(checked = completed, enabled = enabled && task.isNull("deletion") &&
-                        !SharedChecklistActions.snoozed(child, tasks) && child.optString("lifecycle", "OPEN") != "CANCELLED",
-                        modifier = Modifier.testTag("checklist-check-$id").semantics { contentDescription = toggleLabel }, onCheckedChange = { checked ->
-                            val other = child.nullableString("claimantId")?.takeIf { it != membership?.optString("me") }
-                            val action = SharedTaskAction(if (checked) "CompleteTask" else "ReopenTask", child.toString(), other)
-                            if (checked && other != null) confirmation = action else onAction(action)
-                        })
-                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(id) }.padding(vertical = 8.dp)) {
-                        Text(child.getString("title"), style = MaterialTheme.typography.bodyLarge)
-                        SharedTaskSummary(child, membership)
+                val dropped = child.optString("lifecycle", "OPEN") == "CANCELLED"
+                val claimant = taskClaimant(child, membership)?.takeIf { !completed && !dropped }
+                Row(Modifier.fillMaxWidth().offset(x = (-13).dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                    TaskCheckbox(completed, stringResource(R.string.checklist_toggle, child.getString("title")), { checked ->
+                        val other = child.nullableString("claimantId")?.takeIf { it != membership?.optString("me") }
+                        val action = SharedTaskAction(if (checked) "CompleteTask" else "ReopenTask", child.toString(), other)
+                        if (checked && other != null) confirmation = action else onAction(action)
+                    }, Modifier.testTag("checklist-check-$id"), enabled = enabled && task.isNull("deletion") && !dropped &&
+                        !SharedChecklistActions.snoozed(child, tasks))
+                    Column(Modifier.weight(1f).heightIn(min = 48.dp).clickable(role = Role.Button) { onOpen(id) }.padding(vertical = 6.dp),
+                        verticalArrangement = Arrangement.Center) {
+                        Text(child.getString("title"), style = MaterialTheme.typography.bodyLarge,
+                            color = if (completed || dropped) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                            textDecoration = if (completed || dropped) androidx.compose.ui.text.style.TextDecoration.LineThrough else null)
+                        if (!completed) SharedDueSummary(child)
                     }
+                    if (claimant != null) memberName(membership, claimant).let { Avatar(it, stringResource(R.string.task_claimed_by, it)) }
                 }
             }
         }
-        }
-        val aiSplit = task.optJSONObject("cleanup")?.takeIf { it.optString("mode") == "SPLIT" }
-        if (aiSplit?.optString("status") in listOf("PENDING", "RUNNING")) Text(stringResource(R.string.split_pending))
-        if (aiSplit?.optString("status") == "READY") Text(stringResource(R.string.split_review))
-        if (aiSplit?.optString("status") == "FAILED") Text(stringResource(R.string.split_failed))
-        if (actionsOnly && task.isNull("parentId") && task.isNull("deletion") &&
-            (task.optString("lifecycle", "OPEN") == "OPEN" || task.optBoolean("emptyChecklist")))
-            OutlinedButton(onClick = onAdd, enabled = enabled, modifier = Modifier.testTag("checklist-add")) {
-                Text(stringResource(if (task.optBoolean("isChecklist")) R.string.checklist_add else R.string.checklist_split))
-            }
+        if (aiSplit != null && aiSplit in listOf("PENDING", "RUNNING", "READY", "FAILED")) Text(stringResource(when (aiSplit) {
+            "READY" -> R.string.split_review; "FAILED" -> R.string.split_failed; else -> R.string.split_pending
+        }), style = MaterialTheme.typography.bodyMedium)
+        if (canAdd) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
+            Modifier.testTag("checklist-add"), icon = if (checklist) R.drawable.ic_plus else R.drawable.ic_list_checks)
     }
     confirmation?.let { action -> AlertDialog(onDismissRequest = { confirmation = null },
         title = { Text(stringResource(R.string.task_complete)) },

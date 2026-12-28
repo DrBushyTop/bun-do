@@ -204,7 +204,7 @@ class VoiceController(
         check(state.value.reviewId == id)
         mutable.update { it.copy(draft = retained, revision = null, phase = "REVISING") }
         val result = try {
-            checkNotNull(revise).invoke(before.normalized(), instruction).copy(transcript = before.transcript, revisionInstruction = instruction)
+            checkNotNull(revise).invoke(before.normalized(), instruction).copy(transcript = before.transcript, revisionInstruction = instruction, dueDate = before.dueDate)
                 .also { require(it.valid) }
         } catch (error: Exception) {
             coroutineContext.ensureActive()

@@ -20,7 +20,22 @@ data class ReminderTask(
     val deleted: Boolean = false,
     val claimant: String? = null,
     val parentId: String? = null,
+    val description: String = "",
+    val place: String = "",
+    /** False when finishing needs a look in the app: a checklist, or a task someone else has taken. */
+    val completable: Boolean = false,
+    val moves: Int = 0,
 )
+
+/** After this many postponements the app stops offering another delay first and asks for a decision. */
+const val DECISION_MOVES = 3
+
+object ReminderMoves {
+    fun task(scope: String, id: String) = "moved:$scope:$id"
+    fun key(scope: String, id: String, at: Long) = "${task(scope, id)}:$at"
+    fun counts(keys: Collection<String>, scope: String): Map<String, Int> = keys.filter { it.startsWith("moved:$scope:") }
+        .groupingBy { it.removePrefix("moved:$scope:").substringBefore(':') }.eachCount()
+}
 
 data class ReminderCandidate(val key: String, val task: ReminderTask, val at: Instant)
 

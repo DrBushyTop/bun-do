@@ -11,7 +11,6 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
@@ -101,13 +100,13 @@ fun LegacyRecordingsSection(accounts: AccountStore, data: AccountData, onSaved: 
                 Text(stringResource(R.string.voice_expires,
                     dateFormat.format(Date(item.recording.expiresAt))))
                 if (!item.readable) Text(stringResource(R.string.legacy_audio_unreadable))
-                androidx.compose.material3.OutlinedButton(enabled = !busy && item.readable, onClick = { run {
+                OutlinedButton(enabled = !busy && item.readable, onClick = { run {
                     accounts.legacyAudio.recover(data, item.source)
                     data.lease.check()
                     withContext(Dispatchers.Main) { showVoice = true }
                 } }, modifier = Modifier.testTag("legacy-recover")) { Text(stringResource(R.string.legacy_audio_recover)) }
                 Text(stringResource(R.string.voice_export_warning), style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.OutlinedButton(enabled = !busy && item.readable, onClick = {
+                OutlinedButton(enabled = !busy && item.readable, onClick = {
                     exportSource = item.source
                     exportOwner = data.lease.owner
                     exportGeneration = data.lease.generation
