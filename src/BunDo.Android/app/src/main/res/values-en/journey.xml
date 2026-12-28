@@ -1,14 +1,13 @@
 <resources>
     <string name="journey_title">Bun’s journey</string>
     <string name="journey_open">See Bun’s journey</string>
-    <string name="journey_failed">Couldn’t reach the family just now. Check your connection and try again.</string>
+    <string name="journey_failed">Couldn\'t refresh the data. Check your connection and try again.</string>
     <plurals name="journey_progress">
         <item quantity="one">%1$d of %2$d task toward the next stop</item>
         <item quantity="other">%1$d of %2$d tasks toward the next stop</item>
     </plurals>
-    <string name="journey_at">Bun is at %1$s</string>
-    <string name="journey_explanation">New first completions count after sync, even outside adventures. Reopening a task never takes a step away.</string>
-    <string name="journey_resting">Bun has reached the end of this path and can rest here. Your family’s completions still count.</string>
+    <string name="journey_explanation">Each newly completed task counts once, also outside adventures. Reopening a task never takes a step away.</string>
+    <string name="journey_resting">Bun reached the end of the path. Tasks your family finishes still count.</string>
     <string name="journey_history">Paths travelled</string>
     <string name="journey_route_dojo">From dojo to garden</string>
     <string name="journey_route_other">Another path</string>

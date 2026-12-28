@@ -1,18 +1,18 @@
 package fi.bundo
 
-import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
-import org.junit.Test
 import org.junit.Rule
+import org.junit.Test
 import org.junit.runner.RunWith
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class SharedTaskActionsTest {
@@ -52,6 +52,27 @@ class SharedTaskActionsTest {
             val edit = repository.draft(first)
             repository.commit(edit.copy(details = JSONObject(edit.details!!).put("urgent", false).toString()))
             assertEquals(listOf("Urgent one", "Urgent two", "Ordinary"), repository.tasks.first().map { it.title })
+        }
+    }
+
+    @Test fun aHiddenStepIsNotTheNextOne() {
+        val first = task("Collect the papers").put("snoozedUntil", java.time.Instant.now().plusSeconds(3600).toString()); val second = task("Take them out")
+        val root = task("Recycle").put("isChecklist", true).put("childOrder", org.json.JSONArray(listOf(first.getString("id"), second.getString("id"))))
+        val tasks = listOf(root, first, second).associateBy { it.getString("id") }
+        assertEquals("Take them out", SharedChecklistActions.nextChild(root, tasks))
+        second.put("snoozedUntil", first.getString("snoozedUntil"))
+        assertEquals("", SharedChecklistActions.nextChild(root, tasks))
+    }
+
+    @Test fun aTaskStaysListedWhenItsActionIsSeenBeforeItsResult() = runBlocking {
+        fixture { db, state, repository ->
+            val task = task("Milk")
+            val poll = repository.prepare(1000, 1)!!
+            repository.apply(poll, reply(poll, listOf(task, order(task.getString("id")))))
+            val before = db.shared().projectionRows(state.scope, db.shared().workspace(state.scope)!!.projectionGeneration)
+            repository.act("CompleteTask", repository.taskStates.first().single().toString())
+            val listed = SharedTaskActions.ordered(before, db.shared().intents(state.scope), db.shared().workspace(state.scope))
+            assertEquals(listOf("Milk"), listed.map { it.getString("title") })
         }
     }
 

@@ -102,16 +102,6 @@ class JourneyUiTest {
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK)
         assertEquals(1, backs)
     }
-    @Test fun hiddenWorldDoesNotHideJourneyOrResetItsProgress() {
-        val preferences = compose.activity.getSharedPreferences("appearance", 0)
-        val old = preferences.getBoolean("world", true)
-        try {
-            preferences.edit().putBoolean("world", false).commit()
-            screen()
-            compose.onNodeWithTag("household-world").assertDoesNotExist()
-            compose.onNodeWithTag("journey-progress").performScrollTo().assertIsDisplayed()
-        } finally { preferences.edit().putBoolean("world", old).commit() }
-    }
     private fun screenshot(name: String) {
         compose.waitForIdle()
         android.os.SystemClock.sleep(350)

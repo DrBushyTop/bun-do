@@ -76,7 +76,7 @@ class GuidedAdventureUiTest {
     }
     @Test fun review_distinguishes_existing_and_new_tasks_and_keeps_only_approved_work() {
         screen("REVIEW")
-        compose.onNodeWithText("Already in your queue").assertIsDisplayed()
+        compose.onNodeWithText("Already on your list").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Estimated difficulty: 1 of 3 stars").assertCountEquals(2)
         screenshot("guided-en-review")
         compose.onNodeWithTag("guided-task-1").performScrollTo().performTextReplacement("Sort just the letters")

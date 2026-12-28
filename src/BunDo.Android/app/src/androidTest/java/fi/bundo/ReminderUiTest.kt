@@ -71,8 +71,10 @@ class ReminderUiTest {
         compose.onNodeWithTag("reminders-mode-1").assertIsSelected()
         screenshot("reminders-en-settings")
         compose.onNodeWithTag("reminders-time").performScrollTo().performClick()
-        setPickerTime(10, 30)
-        nativeNode("android:id/button1").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        compose.onNodeWithContentDescription("10 o'clock").performClick()
+        compose.waitUntil(5000) { compose.onAllNodesWithContentDescription("30 minutes").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithContentDescription("30 minutes").performClick()
+        compose.onNodeWithTag("time-choose").performClick()
         compose.waitUntil(5000) { runBlocking { data.database.reminders().settings()!!.dateOnlyTime == "10:30" } }
         compose.onNodeWithTag("reminders-mode-0").performScrollTo().performClick()
         compose.waitUntil(5000) { runBlocking { !data.database.reminders().settings()!!.enabled } }
@@ -85,9 +87,8 @@ class ReminderUiTest {
         compose.onNodeWithTag("reminders-denied").assertDoesNotExist()
         val before = runBlocking { data.database.reminders().settings()!!.dateOnlyTime }
         compose.onNodeWithTag("reminders-time").performScrollTo().performClick()
-        setPickerTime(11, 59)
         screenshot("reminders-fi-large-time")
-        nativeNode("android:id/button2").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
+        compose.onNodeWithTag("time-cancel").performClick()
         assertEquals(before, runBlocking { data.database.reminders().settings()!!.dateOnlyTime })
     }
 
@@ -116,27 +117,6 @@ class ReminderUiTest {
         compose.onNodeWithText("Overdue milk").assertExists()
         assertFalse(runBlocking { data.database.reminders().settings()?.enabled ?: false })
         screenshot("reminders-due-list")
-    }
-
-    private fun nativeNode(id: String): android.view.accessibility.AccessibilityNodeInfo {
-        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
-        automation.serviceInfo = automation.serviceInfo.apply {
-            flags = flags or android.accessibilityservice.AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS
-        }
-        var found: android.view.accessibility.AccessibilityNodeInfo? = null
-        compose.waitUntil(5000) {
-            found = automation.rootInActiveWindow?.findAccessibilityNodeInfosByViewId(id)?.firstOrNull()
-            found != null
-        }
-        return checkNotNull(found)
-    }
-
-    private fun setPickerTime(hour: Int, minute: Int) {
-        nativeNode("android:id/toggle_mode").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK)
-        for ((id, value) in listOf("input_hour" to hour, "input_minute" to minute)) {
-            nativeNode("android:id/$id").performAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_SET_TEXT,
-                android.os.Bundle().apply { putCharSequence(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, value.toString()) })
-        }
     }
 
     private fun screenshot(name: String) {

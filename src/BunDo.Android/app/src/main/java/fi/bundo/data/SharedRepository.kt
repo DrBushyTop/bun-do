@@ -1,11 +1,12 @@
 package fi.bundo.data
 
 import androidx.room.withTransaction
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
-import org.json.JSONObject
-import org.json.JSONArray
+import fi.bundo.reminders.ReminderMoves
 import java.util.UUID
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class SharedRequest(val worker: String, val workspace: SharedWorkspace, val envelope: String?)
 data class ChecklistDraft(val taskId: String, val title: String, val text: String, val details: String? = null)
@@ -28,6 +29,8 @@ class SharedRepository(
             AdventureSnapshot.read(JSONObject(saved)).project(state, base.map { JSONObject(it.snapshot) }, intents.filter { it.scope == scope }.sortedBy { it.sequence.toULong() })
         }
     }
+    /** How many times each task has been postponed on this phone. */
+    val moves = database.reminders().observeMoves().map { ReminderMoves.counts(it, scope) }
     val workspace = dao.observeWorkspace(scope)
     val problems = dao.problems(scope)
     val recovery = dao.observeRecovery(scope)
@@ -98,8 +101,55 @@ class SharedRepository(
             val next = state.copy(nextSequence = (sequence + 1u).toString(), journalVersion = state.journalVersion + 1)
             dao.saveWorkspace(next)
             rebuild(next)
+            if (kind == "SetSnooze") recordMove(id)
             lease.check()
             sequence.toString()
+        }
+    }
+
+    private suspend fun recordMove(id: String) = database.reminders().delivered(
+        listOf(System.currentTimeMillis().let { ReminderDelivery(ReminderMoves.key(scope, id, it), it) }))
+
+    /** Takes back the latest hiding of a task, returning to [until] when it was already hidden before that.
+     * A delay taken back at once was never a delay. */
+    suspend fun undoSnooze(displayed: String, until: String?) {
+        val earlier = until?.takeIf { java.time.Instant.parse(it) > java.time.Instant.now() }
+        if (earlier == null) act("ClearSnooze", displayed) else act("SetSnooze", displayed, until = earlier)
+        lease.access {
+            // Hiding it again counted as a move of its own.
+            repeat(if (earlier == null) 1 else 2) { database.reminders().forgetLastMove(ReminderMoves.task(scope, JSONObject(displayed).getString("id"))) }
+            lease.check()
+        }
+    }
+
+    /** Changes only what differs between [shown] and [details]: the deadline, the urgency or both. A change that
+     * arrived while a picker was open is kept. An unfinished text draft of the same task keeps its own basis. */
+    suspend fun changeDue(id: String, shown: String, details: String): String = lease.access {
+        database.withTransaction {
+            val state = current()
+            check(state.blocked == null && dao.recoveryState(scope) == null)
+            val basis = editBasis(id, state)
+            val task = basis.getJSONObject("task")
+            check(task.isNull("deletion"))
+            val before = JSONObject(shown); val next = JSONObject(details); val latest = SharedTaskDetails.values(task, state)
+            if (!sameJson(before.opt("due"), next.opt("due"))) {
+                check(sameJson(before.opt("due"), latest.opt("due"))) { "Task changed" }
+                latest.put("due", next.opt("due"))
+            }
+            if (before.optBoolean("urgent") != next.optBoolean("urgent")) latest.put("urgent", next.optBoolean("urgent"))
+            commitInTransaction(EditorDraft(id, task.getString("title"), task.nullableString("description").orEmpty(), details = latest.toString()),
+                removeDraft = false, currentBasis = basis)
+        }
+    }
+
+    /** Puts back the deadline a move replaced, unless it has been changed again since. Neither the move nor taking it back counts as a delay. */
+    suspend fun undoDue(id: String, moved: String, before: String) {
+        changeDue(id, moved, before)
+        fun due(details: String) = JSONObject(details).optJSONObject("due")
+        lease.access {
+            repeat(listOf(due(before) to moved, due(moved) to before).count { (old, next) -> SharedTaskDetails.postponed(old, next) }) {
+                database.reminders().forgetLastMove(ReminderMoves.task(scope, id)) }
+            lease.check()
         }
     }
 
@@ -318,7 +368,8 @@ class SharedRepository(
             val saved = dao.draft(scope, draft.key)
             val basis = if (saved != null) saved.basis else
                 if (draft.key == InboxRepository.NEW_DRAFT) null else editBasis(draft.key, current()).toString()
-            dao.saveDraft(SharedDraft(scope, draft.key, draft.title, draft.description, System.currentTimeMillis(), basis, draft.details))
+            dao.saveDraft(SharedDraft(scope, draft.key, draft.title, draft.description,
+                draft.savedAt.takeIf { it > 0 } ?: System.currentTimeMillis(), basis, draft.details))
         }
     }
 
@@ -348,7 +399,12 @@ class SharedRepository(
         check(database.inTransaction())
         lease.check()
         val original = VoiceDraft.from(text)
-        val id = commitInTransaction(EditorDraft(InboxRepository.NEW_DRAFT, original.title, original.description), removeDraft = false,
+        val due = review?.dueDate?.takeIf(String::isNotEmpty)?.let { chosen ->
+            val time = chosen.substringAfter('T', "")
+            SharedTaskDetails.values(null, current()).let { it.put("due", JSONObject().put("kind", if (time.isEmpty()) "DATE_ONLY" else "DATE_TIME")
+                .put("localDate", chosen.substringBefore('T')).put("localTime", time.ifEmpty { JSONObject.NULL }).put("zoneId", it.getString("zoneId"))) }.toString()
+        }
+        val id = commitInTransaction(EditorDraft(InboxRepository.NEW_DRAFT, original.title, original.description, details = due), removeDraft = false,
             captureContext = captureContext ?: SharedProtocol.context(java.time.Instant.ofEpochMilli(capturedAt)))
         // Keep verbatim capture provenance while applying the user's accepted review atomically.
         if (review != null && (review.title != original.title || review.description != original.description))
@@ -374,7 +430,8 @@ class SharedRepository(
         return id
     }
 
-    private suspend fun commitInTransaction(draft: EditorDraft, removeDraft: Boolean, captureContext: String? = null): String {
+    private suspend fun commitInTransaction(draft: EditorDraft, removeDraft: Boolean, captureContext: String? = null,
+        currentBasis: JSONObject? = null): String {
         require(InboxLimits.valid(draft.title, draft.description) && SharedTaskDetails.valid(draft.details))
         val state = current()
         check(state.blocked == null)
@@ -382,15 +439,19 @@ class SharedRepository(
         check(sequence < ULong.MAX_VALUE)
         val creating = draft.key == InboxRepository.NEW_DRAFT
         val id = if (creating) SharedProtocol.taskId(registration, sequence.toString()) else draft.key
-        val saved = if (creating) null else dao.draft(scope, id)
+        val saved = if (creating || currentBasis != null) null else dao.draft(scope, id)
         // A pre-baseline draft remains exportable but cannot be silently rebased on a new shared value.
         val basis = if (creating) null else if (saved != null) JSONObject(checkNotNull(saved.basis))
-            else editBasis(id, state)
+            else currentBasis ?: editBasis(id, state)
         val old = basis?.getJSONObject("task")
         val titleChanged = creating || old!!.getString("title") != draft.title
         val descriptionChanged = creating || old!!.nullableString("description").orEmpty() != draft.description
         val detailEdit = SharedTaskDetails.intent(draft, old, basis, SharedTaskActions.ordered(dao.projectionRows(scope, state.projectionGeneration), dao.intents(scope), state), state)
-        if (!titleChanged && !descriptionChanged && detailEdit == null) { dao.deleteDraft(scope, draft.key); return id }
+        if (!titleChanged && !descriptionChanged && detailEdit == null) {
+            if (currentBasis == null) dao.deleteDraft(scope, draft.key)
+            return id
+        }
+        if (SharedTaskDetails.postponed(old?.optJSONObject("due"), detailEdit)) recordMove(id)
         val prior = dao.intents(scope).lastOrNull { it.taskId == id && it.status in listOf("PENDING", "SUBMITTED", "ACCEPTED") &&
             (it.receipt == null || JSONObject(it.receipt).decimal("effectRevision") > state.revision.toULong()) }
         val intent = SharedIntent(scope, sequence.toString(), id, if (creating) "CreateTask" else "EditTask",

@@ -17,15 +17,15 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.ui.*
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class RepeatUiTest {
@@ -58,10 +58,11 @@ class RepeatUiTest {
     }
     @Test fun englishWeeklyBlueprintAndStopUseExplicitActions() {
         screen("en", 1f, true)
-        compose.onNodeWithTag("repeat-edit").performClick()
         compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-day-5").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().performTextReplacement("Friday milk")
+        compose.onNodeWithTag("repeat-next").performScrollTo().performTextReplacement("Check the fridge")
         compose.runOnUiThread {
             androidx.core.view.WindowCompat.getInsetsController(compose.activity.window, compose.activity.window.decorView)
                 .hide(androidx.core.view.WindowInsetsCompat.Type.ime())
@@ -72,14 +73,17 @@ class RepeatUiTest {
         val value = JSONObject(saved!!)
         assertEquals("WEEKLY", value.getString("frequency")); assertEquals(5, value.getInt("weekday"))
         assertEquals("Friday milk", value.getString("title"))
+        assertEquals("→ Check the fridge", value.getString("description"))
         screenshot("repeat-en")
+        compose.onNodeWithTag("repeat-never").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-stop").performScrollTo().performClick()
         compose.waitUntil(5_000) { stopped }
         assertTrue(stopped)
     }
     @Test fun finnishDoubleFontDailySetupIsScrollableAndLabelled() {
         screen("fi", 2f)
-        compose.onNodeWithText("Aseta toisto").performClick()
+        compose.onNodeWithTag("repeat-daily").performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().assertIsDisplayed()
         screenshot("repeat-fi-large")
         compose.onNodeWithText("Tallenna toisto").performScrollTo().performClick()
@@ -89,7 +93,8 @@ class RepeatUiTest {
     }
     @Test fun remoteScheduleChangeDoesNotRebaseAnOpenForm() {
         screen("en", 1f, true)
-        compose.onNodeWithTag("repeat-edit").performClick()
+        compose.onNodeWithTag("repeat-daily").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-text").performScrollTo().performClick()
         compose.onNodeWithTag("repeat-title").performScrollTo().performTextReplacement("My draft")
         compose.runOnIdle {
             shownTask.value = JSONObject(shownTask.value.toString()).apply {

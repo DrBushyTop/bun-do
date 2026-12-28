@@ -19,7 +19,8 @@ internal fun SharedCleanupControls(task: JSONObject, enabled: Boolean, onAction:
     val cleanup = task.optJSONObject("cleanup")
     val status = cleanup?.optString("status")
     val splitting = cleanup?.optString("mode") == "SPLIT"
-    if (splitting && cleanup?.optString("status") !in listOf("APPLIED", "SUPERSEDED")) return
+    // Asking for a cleanup lives in the task menu. This shows only what came of it.
+    if (splitting || status !in listOf("PENDING", "RUNNING", "READY", "FAILED")) return
     val pending = status in listOf("PENDING", "RUNNING")
     var compare by remember(task.getString("id"), cleanup?.optString("id")) { mutableStateOf(false) }
     val open = task.optString("lifecycle", "OPEN") == "OPEN"
@@ -29,9 +30,9 @@ internal fun SharedCleanupControls(task: JSONObject, enabled: Boolean, onAction:
             status == "READY" -> R.string.cleanup_ready
             else -> R.string.cleanup_failed
         }), modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        if (open && !pending) OutlinedButton(enabled = enabled, modifier = Modifier.testTag("cleanup-request"),
+        if (open && status == "FAILED") OutlinedButton(enabled = enabled, modifier = Modifier.testTag("cleanup-request"),
             onClick = { onAction(SharedTaskAction("RequestCleanup", task.toString())) }) {
-            Text(stringResource(if (status == "FAILED" || status == "SUPERSEDED") R.string.cleanup_retry else R.string.cleanup_request))
+            Text(stringResource(R.string.cleanup_retry))
         }
         if (pending) TextButton(enabled = enabled, modifier = Modifier.testTag("cleanup-cancel"),
             onClick = { onAction(SharedTaskAction("CancelCleanup", task.toString())) }) { Text(stringResource(R.string.cleanup_cancel)) }
@@ -46,7 +47,7 @@ internal fun SharedCleanupControls(task: JSONObject, enabled: Boolean, onAction:
             Text(stringResource(R.string.cleanup_suggestion), style = MaterialTheme.typography.titleSmall)
             Text(proposal.getString("title"))
             proposal.nullableString("description")?.let { Text(it) }
-            proposal.optJSONObject("due")?.let { Text(stringResource(R.string.detail_due) + ": " + dueLabel(it)) }
+            proposal.optJSONObject("due")?.let { Text(stringResource(R.string.when_due) + ": " + dueLabel(it)) }
             OutlinedButton(enabled = enabled && open, modifier = Modifier.testTag("cleanup-apply"),
                 onClick = { onAction(SharedTaskAction("ApplyCleanup", task.toString())) }) { Text(stringResource(R.string.cleanup_apply)) }
         }

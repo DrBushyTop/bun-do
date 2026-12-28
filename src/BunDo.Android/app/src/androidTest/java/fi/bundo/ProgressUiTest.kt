@@ -3,9 +3,9 @@ package fi.bundo
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -13,12 +13,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.SharedProgressScreen
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -26,9 +29,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ProgressUiTest {
@@ -84,7 +84,7 @@ class ProgressUiTest {
             }
         } }
     }
-    @Test fun englishChartShowsSameTotalsAndStaticMilestonesAcrossPeriodChanges() {
+    @Test fun englishChartShowsSameTotalsAcrossPeriodChanges() {
         screen("en", 1f)
         compose.onNodeWithText("3 tasks completed").assertExists()
         compose.onNodeWithTag("progress-chart").assertExists()
@@ -92,24 +92,23 @@ class ProgressUiTest {
         screenshot("progress-en-week")
         compose.onNodeWithTag("progress-month").performClick()
         compose.onNodeWithText("8 tasks completed").assertExists()
-        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("2 week streak")
-        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("25 things done together")
-        compose.onNodeWithText("Milestone reached: 25.").performScrollTo().assertExists()
-        screenshot("progress-en-month-milestone")
+        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("2-week streak")
+        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("25 tasks completed in total")
+        screenshot("progress-en-month")
     }
     @Test fun finnishDoubleFontExplainsAcceptanceAndAllCountsHaveText() {
         screen("fi", 2f)
         compose.onNodeWithText("3 tehtävää hoidettu").assertExists()
         screenshot("progress-fi-large-chart")
         compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("2 viikon putki")
-        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("25 asiaa hoidettu yhdessä")
+        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("Yhteensä 25 valmista tehtävää")
         compose.onNodeWithTag("progress-details").performScrollTo().performClick()
         compose.onNodeWithText("Jokainen päätehtävä lasketaan kerran.", substring = true).performScrollTo().assertIsDisplayed()
         screenshot("progress-fi-large")
     }
     @Test fun activityLinksToRetainedTaskAndShowsActor() {
         screen("en", 1f, activity = true)
-        compose.onNodeWithContentDescription("Alice marked complete", substring = true).assertExists()
+        compose.onNodeWithText("Alice completed a task").assertExists()
         compose.onNodeWithTag("activity-task-$task").performClick()
         assertEquals(task, opened)
         screenshot("progress-en-activity")
@@ -117,29 +116,19 @@ class ProgressUiTest {
     @Test fun removedMemberAndPurgedTaskHaveReadableFallbacks() {
         screen("fi", 2f, activity = true, retained = false, former = true)
         compose.onNodeWithText("Entinen jäsen", substring = true).assertExists()
-        compose.onNodeWithText("Tehtävä ei ole enää saatavilla tällä laitteella.").performScrollTo().assertExists()
+        compose.onNodeWithText("Tehtävä ei saatavilla").assertExists()
         compose.onNodeWithTag("activity-task-$task").assertDoesNotExist()
-        compose.onNodeWithTag("activity-details-$task").performClick()
-        compose.onNodeWithTag("activity-expanded-$task").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("activity-row-$task").performScrollTo().assertIsDisplayed()
         screenshot("activity-fi-large-unavailable")
     }
-    @Test fun compactFinnishEventsShareDateHeadingsAndKeepFullDetails() {
+    @Test fun compactFinnishEventsShareDateHeadingsAndOpenTheirTask() {
         screen("fi", 1f, activity = true, many = true)
         for (i in 0..6) {
-            compose.onNodeWithTag("activity-row-$task-$i").assertIsDisplayed()
-                .assertHeightIsEqualTo(48.dp)
-            val icon = compose.onNodeWithTag("activity-details-$task-$i").fetchSemanticsNode().boundsInRoot
-            val link = compose.onNodeWithTag("activity-task-$task-$i").fetchSemanticsNode().boundsInRoot
-            assertEquals(8f * compose.activity.resources.displayMetrics.density, link.left - icon.right, 1f)
+            compose.onNodeWithTag("activity-task-$task-$i").assertIsDisplayed().assertHeightIsAtLeast(52.dp)
         }
         compose.onAllNodesWithTag("activity-date-2026-09-16").assertCountEquals(1)
         compose.onAllNodesWithTag("activity-date-2026-09-15").assertCountEquals(1)
         screenshot("activity-fi-compact")
-        compose.onNodeWithTag("activity-details-$task-6").performClick()
-        compose.onNodeWithTag("activity-expanded-$task-6").performScrollTo()
-            .assertTextContains("Tämä on pitkä tehtävän nimi", substring = true)
-        compose.onNodeWithTag("activity-details-$task-6").performClick()
-        compose.onNodeWithTag("activity-expanded-$task-6").assertDoesNotExist()
         compose.onNodeWithTag("activity-task-$task-6").performClick()
         assertEquals("$task-6", opened)
     }
@@ -149,8 +138,6 @@ class ProgressUiTest {
         compose.onNodeWithTag("page-refresh").performClick()
         assertTrue(refreshed)
         screenshot("activity-fi-large-dark")
-        compose.onNodeWithTag("activity-details-$task-6").performScrollTo().performClick()
-        compose.onNodeWithTag("activity-expanded-$task-6").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("activity-task-$task-6").performScrollTo().performClick()
         assertEquals("$task-6", opened)
     }
@@ -159,26 +146,25 @@ class ProgressUiTest {
         compose.onNodeWithTag("page-options").performClick()
         compose.onNodeWithTag("page-refresh").performClick()
         assertTrue(refreshed)
-        compose.onNodeWithTag("activity-row-$task").assertDoesNotExist()
+        compose.onNodeWithTag("activity-task-$task").assertDoesNotExist()
         screenshot("activity-en-empty")
     }
     @Test fun missingActivitySnapshotCanRefresh() {
         screen("en", 1f, activity = true, available = false)
-        compose.onNodeWithText("Sync to see shared activity and completions.").assertIsDisplayed()
+        compose.onNodeWithText("Refresh to see family activity and completed tasks.").assertIsDisplayed()
         compose.onNodeWithTag("page-options").performClick()
         compose.onNodeWithTag("page-refresh").performClick()
         assertTrue(refreshed)
     }
-    @Test fun zeroCompletionsAreNormalAndDoNotShowAnUnearnedMilestone() {
+    @Test fun zeroCompletionsAreNormalAndShowTheirCounts() {
         screen("en", 1f, empty = true)
-        compose.onNodeWithText("0 tasks completed").assertExists()
-        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("0 week streak")
-        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("0 things done together")
-        compose.onNodeWithText("Milestone reached:", substring = true).assertDoesNotExist()
+        compose.onNodeWithTag("progress-period-count").assertTextEquals("No completed tasks in this period.")
+        compose.onNodeWithTag("progress-streak").performScrollTo().assertTextEquals("0-week streak")
+        compose.onNodeWithTag("progress-lifetime").performScrollTo().assertTextEquals("0 tasks completed in total")
     }
     @Test fun missingSnapshotOffersRefreshRatherThanInventingZeroCounts() {
         screen("en", 1f, available = false)
-        compose.onNodeWithText("Sync to see shared activity and completions.").assertExists()
+        compose.onNodeWithText("Refresh to see family activity and completed tasks.").assertExists()
         compose.onNodeWithTag("page-options").performClick()
         compose.onNodeWithTag("page-refresh").assertHasClickAction()
         compose.onNodeWithTag("progress-period-count").assertDoesNotExist()

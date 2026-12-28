@@ -1,26 +1,27 @@
 package fi.bundo
 
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import android.content.res.Configuration
 import android.graphics.Bitmap
-import java.io.File
-import java.util.Locale
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.HouseholdMotionProvider
 import fi.bundo.ui.SharedWorkspaceScreen
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -29,7 +30,6 @@ import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
-import java.util.UUID
 
 class PrivateTasksTest {
     private val compose = createAndroidComposeRule<MainActivity>()
@@ -75,7 +75,7 @@ class PrivateTasksTest {
         compose.onNodeWithTag("description").performTextInput("Private notes")
         compose.onNodeWithTag("task-audience").performClick()
         compose.onNodeWithTag("audience-private").performClick()
-        compose.waitUntil(5_000) { data.selectedWorkspace.value?.personal == true }
+        compose.waitUntil(5_000) { data.selectedWorkspace.value?.personal == true && compose.onAllNodesWithTag("title").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag("title").assertTextContains("My private appointment")
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
@@ -148,9 +148,8 @@ class PrivateTasksTest {
         }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue-row-$id").fetchSemanticsNodes().isNotEmpty() }
         screenshot("$language-queue")
-        compose.onNodeWithTag("queue-row-$id").performClick()
+        compose.openTask("Plan a quiet birthday dinner")
         compose.onNodeWithTag("task-menu").performClick()
-        compose.onNodeWithTag("task-menu-more").performClick()
         compose.onNodeWithTag("task-change-visibility").performScrollTo().assertIsDisplayed()
         screenshot("$language-actions")
         compose.onNodeWithTag("task-change-visibility").performClick()
@@ -158,9 +157,9 @@ class PrivateTasksTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().size >= 2 }
         compose.onAllNodesWithText(label).filterToOne(hasClickAction()).assertIsDisplayed()
         compose.onNodeWithText(if (language == "fi") "Avoin" else "Open").assertExists()
-        compose.onNode(hasText("Europe/Helsinki", substring = true) and hasAnyAncestor(isDialog())).assertExists()
+        compose.onNode(hasText(if (language == "fi") "15.10." else "Oct 15", substring = true) and hasAnyAncestor(isDialog())).assertExists()
         screenshot("$language-preview")
-        compose.onNodeWithText(if (language == "fi") "Takaisin" else "Back").performClick()
+        compose.onNodeWithText(if (language == "fi") "Peruuta" else "Cancel").performClick()
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("capture").performClick()
         compose.onNodeWithTag("title").performTextInput("New private task")
@@ -183,7 +182,7 @@ class PrivateTasksTest {
         } }
         compose.onNodeWithText(compose.activity.getString(R.string.visibility_completed)).assertIsDisplayed()
         compose.onNodeWithText(compose.activity.getString(R.string.visibility_cancelled)).assertIsDisplayed()
-        compose.onNodeWithText("14:30", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("2:30", substring = true).assertIsDisplayed()
     }
 
     @Test fun migration_keeps_existing_household_audience_and_local_only_tasks() {

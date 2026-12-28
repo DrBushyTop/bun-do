@@ -1,13 +1,13 @@
 package fi.bundo
 
 import android.content.res.Configuration
-import androidx.activity.compose.setContent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -17,16 +17,16 @@ import fi.bundo.data.*
 import fi.bundo.speech.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.VoiceSheet
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class OnlineVoiceUiTest {
@@ -117,7 +117,7 @@ class OnlineVoiceUiTest {
         val db = InboxDatabase.open(context, name)
         val store = RecordingStore(db, File(root, "audio"))
         val installer = ModelInstaller(File(root, "models"), loadSpeechManifest(context))
-        var typed = false
+        var typed = false; var historyOpened: Boolean? = null
         lateinit var controller: VoiceController
         try {
             compose.runOnUiThread { controller = VoiceController(context, store, installer,
@@ -136,17 +136,19 @@ class OnlineVoiceUiTest {
                 CompositionLocalProvider(LocalActivityResultRegistryOwner provides context,
                     LocalContext provides translated, LocalResources provides translated.resources, LocalConfiguration provides config,
                     LocalDensity provides Density(context.resources.displayMetrics.density, scale)) {
-                    BunDoTheme("light") { VoiceSheet(controller, {}, { typed = true }, {}, onSettings = {}) }
+                    BunDoTheme("light") { VoiceSheet(controller, {}, { typed = true }, {}, onSettings = { historyOpened = it }) }
                 }
             } }
             compose.onNodeWithTag("record").assertExists().assertIsEnabled()
             if (failure) {
-                compose.onAllNodesWithText(translated.getString(R.string.voice_online_failed))[0].assertExists()
-                compose.onNodeWithTag("voice-settings-link").assertExists()
+                compose.onAllNodesWithText(translated.getString(R.string.voice_online_failed), substring = true)[0].assertExists()
+                // This recording was kept, so the button leads to it.
+                compose.onNodeWithTag("voice-settings-link").assertTextEquals(translated.getString(R.string.voice_history)).performClick()
+                assertEquals(true, historyOpened)
             } else {
                 compose.onNodeWithTag("install-model").assertDoesNotExist()
             }
-            compose.onNodeWithTag("voice-type").performScrollTo().performClick()
+            compose.onNodeWithTag("voice-type").performClick()
             assertTrue(typed)
             compose.waitForIdle()
             // Native inspection artifact contains only synthetic fixture copy.

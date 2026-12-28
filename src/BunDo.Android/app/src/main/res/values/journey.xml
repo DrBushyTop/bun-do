@@ -1,14 +1,13 @@
 <resources>
     <string name="journey_title">Bunin matka</string>
     <string name="journey_open">Katso Bunin matkaa</string>
-    <string name="journey_failed">Perheeseen ei saatu juuri nyt yhteyttä. Tarkista verkkoyhteys ja yritä uudelleen.</string>
+    <string name="journey_failed">Tietojen päivitys ei onnistunut. Tarkista verkkoyhteys ja yritä uudelleen.</string>
     <plurals name="journey_progress">
         <item quantity="one">%1$d / %2$d tehtävä kohti seuraavaa pysäkkiä</item>
         <item quantity="other">%1$d / %2$d tehtävää kohti seuraavaa pysäkkiä</item>
     </plurals>
-    <string name="journey_at">Bun on nyt paikassa %1$s</string>
-    <string name="journey_explanation">Uudet valmistumiset lasketaan synkronoinnin jälkeen, myös seikkailujen ulkopuolelta. Tehtävän avaaminen uudelleen ei vie matkaa taaksepäin.</string>
-    <string name="journey_resting">Bun on päässyt polun päähän ja voi levätä täällä. Perheenne valmistumiset lasketaan edelleen.</string>
+    <string name="journey_explanation">Jokainen uusi valmis tehtävä lasketaan kerran, myös seikkailujen ulkopuolelta. Tehtävän avaaminen uudelleen ei vie matkaa taaksepäin.</string>
+    <string name="journey_resting">Bun pääsi polun päähän. Perheen valmiit tehtävät lasketaan yhä mukaan.</string>
     <string name="journey_history">Kuljetut polut</string>
     <string name="journey_route_dojo">Dojolta puutarhaan</string>
     <string name="journey_route_other">Toinen polku</string>

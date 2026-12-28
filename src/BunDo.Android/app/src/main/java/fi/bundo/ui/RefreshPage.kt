@@ -1,8 +1,6 @@
 package fi.bundo.ui
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
@@ -11,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
+import androidx.compose.ui.unit.dp
 import fi.bundo.R
 
 /** Automatic reads stay quiet. Only an explicit pull shows refresh progress. */
@@ -30,18 +29,17 @@ internal fun RefreshPage(label: String, refreshing: Boolean, enabled: Boolean, o
 }
 
 @Composable
-internal fun RefreshHeading(title: String, refreshLabel: String, enabled: Boolean, onRefresh: () -> Unit) {
+internal fun RefreshHeading(title: String, refreshLabel: String, enabled: Boolean, onRefresh: () -> Unit, onBack: (() -> Unit)? = null) {
     var menu by remember { mutableStateOf(false) }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        // The arrow stands where it does on every other page, a little left of the text below it.
+        if (onBack != null) BackAction(onBack, Modifier.offset(x = (-12).dp).testTag("back"))
         Text(title, style = MaterialTheme.typography.headlineSmall,
-            modifier = Modifier.weight(1f).semantics { heading() })
+            modifier = Modifier.weight(1f).offset(x = if (onBack == null) 0.dp else (-4).dp).semantics { heading() })
         Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("page-options")) {
-                Icon(Icons.Outlined.MoreVert, stringResource(R.string.queue_tools))
-            }
+            IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.queue_tools), { menu = true }, Modifier.testTag("page-options"))
             DropdownMenu(menu, { menu = false }) {
-                DropdownMenuItem(text = { Text(refreshLabel) }, enabled = enabled,
-                    modifier = Modifier.testTag("page-refresh"), onClick = { menu = false; onRefresh() })
+                MenuAction(refreshLabel, R.drawable.ic_refresh_cw, "page-refresh", enabled) { menu = false; onRefresh() }
             }
         }
     }

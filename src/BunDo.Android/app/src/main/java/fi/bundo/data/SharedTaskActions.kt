@@ -180,7 +180,10 @@ internal object SharedTaskActions {
             val before = order.indexOf(payload.nullableString("beforeTaskId"))
             order.add(if (after >= 0) after + 1 else if (before >= 0) before else order.size, intent.taskId)
         }
-        return order.filter { it in active }.mapNotNull(tasks::get) + tasks.filterKeys { it !in active }.values
+        // The tasks and the actions waiting to be sent are read one after the other, so for a moment an action may be known before its result.
+        // Such a task is still here. Leaving it out would close the page it is open on.
+        val known = order.filter { it in active }.toSet()
+        return known.mapNotNull(tasks::get) + tasks.filterKeys { it !in known }.values
     }
 
     fun orderEntity(ids: JSONArray, revision: String): JSONObject = JSONObject().put("id", ORDER_ID)

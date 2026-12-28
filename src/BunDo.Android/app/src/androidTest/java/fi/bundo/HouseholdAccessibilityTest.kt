@@ -53,16 +53,11 @@ class HouseholdAccessibilityTest {
         } finally { scale(previous) }
     }
 
-    @Test fun settingsReachAccountRecoveryWithoutRoutineExportWarnings() {
+    @Test fun settingsReachAccountWithoutRoutineExportWarnings() {
         compose.onNodeWithTag("settings").performClick()
         compose.onNodeWithTag("decorative-motion").assertExists()
         compose.onNodeWithTag("account").performClick()
         compose.onNodeWithText(compose.activity.getString(R.string.account_export_warning)).assertDoesNotExist()
-        compose.onNodeWithTag("account-recovery-details").performScrollTo().performClick()
-        compose.onNodeWithTag("recovery-backup").performScrollTo().performClick()
-        compose.onNodeWithText(compose.activity.getString(R.string.account_export_warning)).performScrollTo().assertIsDisplayed()
-        screenshot("finish-account-recovery.png")
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         compose.onNodeWithTag("account-diagnostics").performScrollTo().performClick()
         compose.onNodeWithTag("account-refresh").performScrollTo().assertIsDisplayed()
         screenshot("finish-account-details.png")
@@ -92,30 +87,26 @@ class HouseholdAccessibilityTest {
         compose.onNodeWithTag("account-refresh").assertDoesNotExist()
     }
 
-    @Test fun nativeDatePickerStaysLightEvenWhenNightModeIsRequested() {
-        val previous = androidx.appcompat.app.AppCompatDelegate.getDefaultNightMode()
-        var dialog: android.app.DatePickerDialog? = null
+    @Test fun timePickerFollowsTheChosenAppearance() {
+        val preferences = compose.activity.getSharedPreferences("appearance", 0)
+        val previous = preferences.getString("theme", null)
         try {
-            compose.runOnUiThread { androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(androidx.appcompat.app.AppCompatDelegate.MODE_NIGHT_YES) }
-            compose.activityRule.scenario.recreate()
-            assertEquals(android.content.res.Configuration.UI_MODE_NIGHT_NO,
-                compose.activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
-            compose.runOnUiThread {
-                dialog = android.app.DatePickerDialog(compose.activity, null, 2026, 8, 15).also { it.show() }
-                val light = android.util.TypedValue()
-                assertTrue(dialog!!.context.theme.resolveAttribute(android.R.attr.isLightTheme, light, true))
-                assertTrue(light.data != 0)
-                val accent = android.util.TypedValue()
-                assertTrue(dialog!!.context.theme.resolveAttribute(android.R.attr.colorAccent, accent, true))
-                assertEquals(compose.activity.getColor(R.color.launcher_background), accent.data)
+            for ((choice, light) in listOf("dark" to false, "light" to true)) {
+                preferences.edit().putString("theme", choice).commit()
+                compose.activityRule.scenario.recreate()
+                assertEquals(if (light) android.content.res.Configuration.UI_MODE_NIGHT_NO else android.content.res.Configuration.UI_MODE_NIGHT_YES,
+                    compose.activity.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+                compose.onNodeWithTag("settings").performClick()
+                compose.onNodeWithTag("settings-reminders").performScrollTo().performClick()
+                compose.waitUntil(5000) { compose.onAllNodes(hasTestTag("reminders-time") and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
+                compose.onNodeWithTag("reminders-time").performScrollTo().performClick()
+                compose.onNodeWithTag("time-choose").assertIsDisplayed()
+                screenshot("finish-time-$choice.png")
+                compose.onNodeWithTag("time-cancel").performClick()
+                // The open page is kept over a new start of the activity, so go back to the list first.
+                repeat(2) { compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
             }
-            screenshot("finish-native-date-light.png")
-        } finally {
-            compose.runOnUiThread {
-                dialog?.dismiss()
-                androidx.appcompat.app.AppCompatDelegate.setDefaultNightMode(previous)
-            }
-        }
+        } finally { preferences.edit().putString("theme", previous).commit() }
     }
 
     @Test fun englishFamilyManagementOpensSharedSetup() = joinForm("en", 1.3f)

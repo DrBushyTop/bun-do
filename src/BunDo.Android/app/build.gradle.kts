@@ -72,6 +72,8 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     sourceSets["androidTest"].assets.srcDir("$projectDir/schemas")
+    // Android's regular expressions differ from the JVM's, so text parsing is tested on both.
+    for (tests in listOf("test", "androidTest")) sourceSets[tests].java.srcDir("src/textTest/java")
     testOptions { animationsDisabled = true }
     lint {
         warningsAsErrors = true
@@ -190,7 +192,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.12.2")
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")

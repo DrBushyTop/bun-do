@@ -28,8 +28,8 @@ class TaskDetailLayoutTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(IsolatedUiAccountRule()).around(compose)
 
-    @Test fun imageAReadFirstAndOriginalLastEnglish() = detail("en", 1f, "light")
-    @Test fun imageAReadFirstAndOriginalLastFinnishLargeDark() = detail("fi", 2f, "dark")
+    @Test fun readFirstWithAFixedFooterEnglish() = detail("en", 1f, "light")
+    @Test fun readFirstWithAFixedFooterFinnishLargeDark() = detail("fi", 2f, "dark")
 
     private fun detail(language: String, scale: Float, appearance: String) {
         val context = compose.activity
@@ -43,20 +43,20 @@ class TaskDetailLayoutTest {
             CompositionLocalProvider(LocalContext provides translated, LocalResources provides translated.resources, LocalConfiguration provides config,
                 LocalDensity provides Density(context.resources.displayMetrics.density, scale)) {
                 BunDoTheme(appearance) { Surface { Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    TaskDetail(task, {}, InboxUiState(loaded = true), {}, Modifier.fillMaxSize(), false,
+                    TaskDetail(task, "", {}, InboxUiState(loaded = true), {}, Modifier.fillMaxSize(), false,
                         controls = { _, section, _, _ -> when(section) {
-                            TaskDetailSection.CONTENT -> Column {
+                            TaskDetailSection.STEPS -> Column {
                                 Text(translated.getString(R.string.checklist_title), style = MaterialTheme.typography.titleMedium)
                                 repeat(8) { index -> Text("${index + 1}. " + if (language == "fi") "Lajittele tavarat ja tarkista, mitä haluat säilyttää." else "Sort this shelf and check what you want to keep.",
                                     Modifier.fillMaxWidth().padding(vertical = androidx.compose.ui.unit.Dp(12f)).testTag("layout-step-$index")) }
                             }
-                            TaskDetailSection.PRIMARY -> Button(onClick = { completed = true }, modifier = Modifier.fillMaxWidth().testTag("layout-complete")) { Text(translated.getString(R.string.task_complete)) }
-                            else -> Text("Advanced controls")
-                        } }, attribution = { Text("Private history") })
+                            TaskDetailSection.FOOTER -> Button(onClick = { completed = true }, modifier = Modifier.fillMaxWidth().testTag("layout-complete")) { Text(translated.getString(R.string.task_complete)) }
+                            TaskDetailSection.MENU -> Text("Advanced controls")
+                            else -> {}
+                        } })
                 } } }
             }
         } }
-        compose.onNodeWithTag("task-artwork").assertHeightIsEqualTo(androidx.compose.ui.unit.Dp(220f)).assertIsDisplayed()
         compose.onNodeWithText(title).assertExists()
         compose.onNodeWithText("Private original capture").assertDoesNotExist()
         compose.onNodeWithText("Advanced controls").assertDoesNotExist()
@@ -67,12 +67,10 @@ class TaskDetailLayoutTest {
         assertEquals(footer, compose.onNodeWithTag("layout-complete").getUnclippedBoundsInRoot())
         compose.onNodeWithTag("layout-complete").assertIsDisplayed().performClick()
         assertTrue(completed)
-        compose.onNodeWithTag("task-menu").performScrollTo().performClick()
-        val original = compose.onNodeWithTag("task-menu-original").getUnclippedBoundsInRoot()
-        assertTrue(original.top > compose.onNodeWithTag("task-menu-more").getUnclippedBoundsInRoot().top)
+        compose.onNodeWithTag("task-menu").performClick()
+        compose.onNodeWithText("Advanced controls").assertIsDisplayed()
         compose.onNodeWithTag("task-menu-original").performClick()
         compose.onNodeWithText("Private original capture").assertIsDisplayed()
-        compose.onNodeWithText("Private history").assertExists()
     }
 
     private fun screenshot(name: String) {

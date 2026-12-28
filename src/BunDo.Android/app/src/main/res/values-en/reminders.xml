@@ -1,21 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="reminders_title">Reminders</string>
-    <string name="reminders_approximate">Reminders are approximate. Android may delay them. Each enabled device can notify.</string>
+    <string name="reminders_approximate">Android may delay reminders. You may get the same reminder on several devices.</string>
     <string name="reminders_off">Off</string>
-    <string name="reminders_mine">My claims and unclaimed tasks</string>
-    <string name="reminders_all">All household tasks</string>
-    <string name="reminders_denied">Notifications are blocked. Due tasks still appear in your household’s Due list.</string>
+    <string name="reminders_mine">My tasks and unclaimed tasks</string>
+    <string name="reminders_all">All family tasks</string>
+    <string name="reminders_denied">Notifications are blocked. Due tasks still appear on the list under Today.</string>
     <string name="reminders_system_settings">Open notification settings</string>
-    <string name="reminders_time">When no time is set</string>
-    <string name="reminders_time_hint">Uses each deadline\'s saved time zone.</string>
-    <string name="reminders_offline">While offline, this device may remind you about work someone else has finished. It checks again after syncing.</string>
-    <string name="reminders_failed">Could not save reminders. Try again.</string>
-    <string name="reminders_waiting">Household tasks are due</string>
-    <plurals name="reminders_more">
-        <item quantity="one">And %1$d more</item>
-        <item quantity="other">And %1$d more</item>
+    <string name="reminders_time">Reminder time for tasks with only a date</string>
+    <string name="reminders_time_hint">Reminders use the task\'s time zone.</string>
+    <string name="reminders_offline">While offline, you may get a reminder for a task someone already finished.</string>
+    <string name="reminders_failed">Couldn\'t save reminders. Try again.</string>
+    <plurals name="reminders_waiting">
+        <item quantity="one">%1$d task is waiting</item>
+        <item quantity="other">%1$d tasks are waiting</item>
     </plurals>
+    <string name="reminders_done">Done</string>
+    <string name="reminders_hour">Hide for 1 h</string>
+    <string name="reminders_pick_day">Pick a day</string>
+    <string name="reminders_open_link">Open %1$s</string>
     <string name="reminders_due">Due</string>
-    <string name="reminders_due_empty">No tasks are due right now. Snoozed tasks return when their snooze ends.</string>
 </resources>

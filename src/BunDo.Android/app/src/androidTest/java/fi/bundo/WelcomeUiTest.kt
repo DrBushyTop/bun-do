@@ -13,15 +13,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.household.*
 import fi.bundo.ui.*
+import java.io.File
+import java.util.Locale
+import java.util.UUID
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import kotlinx.coroutines.runBlocking
 
 @RunWith(AndroidJUnit4::class)
 class WelcomeUiTest {
@@ -74,6 +74,7 @@ class WelcomeUiTest {
         var signedIn by mutableStateOf(false)
         var home by mutableStateOf<Household?>(null)
         var message by mutableStateOf<Int?>(null)
+        var theme by mutableStateOf("light")
         var entered = false
         var submitted = false
         var dismissed = false
@@ -89,10 +90,13 @@ class WelcomeUiTest {
         compose.runOnUiThread { context.setContent {
             CompositionLocalProvider(LocalContext provides translated, LocalResources provides translated.resources,
                 LocalConfiguration provides config, LocalDensity provides Density(context.resources.displayMetrics.density, scale)) {
-                BunDoTheme("light") { WelcomeScreen(progress, signedIn, signedIn, emptyList(), home, false, message, false, actions) }
+                BunDoTheme(theme) { WelcomeScreen(progress, signedIn, signedIn, emptyList(), home, false, message, false, actions) }
             }
         } }
         capture("start-$language")
+        compose.runOnIdle { theme = "dark" }
+        capture("start-$language-dark")
+        compose.runOnIdle { theme = "light" }
         compose.onNodeWithTag("welcome-local").performScrollTo().performClick()
         assertTrue(dismissed)
         compose.onNodeWithTag("welcome-family").performScrollTo().performClick()

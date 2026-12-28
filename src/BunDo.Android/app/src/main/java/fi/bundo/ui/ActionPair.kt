@@ -1,30 +1,29 @@
 package fi.bundo.ui
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** Related actions share a row unless the available width or text size needs a stack. */
+/** Two related actions share a line in equal halves. When their words do not fit, they stack at full width. */
 @Composable
-internal fun ActionPair(
-    modifier: Modifier = Modifier,
-    secondary: @Composable (Modifier) -> Unit,
-    primary: @Composable (Modifier) -> Unit,
-) {
-    val scale = LocalDensity.current.fontScale
-    BoxWithConstraints(modifier.fillMaxWidth()) {
-        if (maxWidth < 320.dp || maxWidth < 600.dp && scale > 1.3f) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                secondary(Modifier.fillMaxWidth().heightIn(min = 48.dp))
-                primary(Modifier.fillMaxWidth().heightIn(min = 48.dp))
-            }
+internal fun ActionPair(modifier: Modifier = Modifier, gap: Dp = 12.dp, height: Dp = 44.dp, secondary: @Composable (Modifier) -> Unit, primary: @Composable (Modifier) -> Unit) =
+    Layout({ secondary(Modifier.heightIn(min = height)); primary(Modifier.heightIn(min = height)) }, modifier.fillMaxWidth()) { items, limits ->
+        val space = gap.roundToPx()
+        val half = (limits.maxWidth - space) / 2
+        if (items.all { it.maxIntrinsicWidth(Constraints.Infinity) <= half }) {
+            val placed = items.map { it.measure(Constraints.fixedWidth(half)) }
+            layout(limits.maxWidth, placed.maxOf { it.height }) { placed.forEachIndexed { index, item -> item.placeRelative(index * (half + space), 0) } }
         } else {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                secondary(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp))
-                primary(Modifier.weight(1f).fillMaxHeight().heightIn(min = 48.dp))
+            val placed = items.map { it.measure(Constraints.fixedWidth(limits.maxWidth)) }
+            val between = 8.dp.roundToPx()
+            layout(limits.maxWidth, placed.sumOf { it.height } + between) {
+                var y = 0
+                placed.forEach { it.placeRelative(0, y); y += it.height + between }
             }
         }
     }
-}

@@ -5,31 +5,31 @@ import android.net.Uri
 import android.os.Build
 import fi.bundo.data.InboxLimits
 import fi.bundo.data.ModelInstaller
-import fi.bundo.data.SpeechStorageFull
 import fi.bundo.data.RecordingStorageFull
 import fi.bundo.data.RecordingStore
-import fi.bundo.data.VoiceRecording
 import fi.bundo.data.SavedRecording
+import fi.bundo.data.SpeechStorageFull
 import fi.bundo.data.VoiceDraft
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import fi.bundo.data.VoiceRecording
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ReviewUse(val id: String, val target: fi.bundo.data.VoiceTarget?, val draft: VoiceDraft)
 
@@ -45,11 +45,15 @@ data class VoiceState(
     val seconds: Int = 0,
     val level: Float = 0f,
     val message: String = "",
+    /** The recording behind a failure is still here and can be exported. */
+    val kept: Boolean = false,
     val saved: SavedRecording? = null,
     val recordings: List<VoiceRecording> = emptyList(),
     val reviewId: String? = null,
     val reviewTarget: fi.bundo.data.VoiceTarget? = null,
     val draft: VoiceDraft? = null,
+    /** When the review was spoken, in the time zone its deadline will use. "Tomorrow" counts from here. */
+    val spoken: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
     val reviewUse: ReviewUse? = null,
     val localOnly: Boolean = false,
     val keepAudio: Boolean = false,
@@ -86,6 +90,7 @@ class VoiceController(
     private var recorder: RecordingInput? = null
     private var stopReason = ""
     private var stopRequested = false
+    private var discarding = false
     private var verifiedModel: File? = null
     private var activeRecording: String? = null
 
@@ -134,11 +139,12 @@ class VoiceController(
         if (state.value.recordingRevision || state.value.phase == "REVISING") cancel()
         mutable.update { it.copy(reviewId = null, reviewTarget = null, draft = null, reviewUse = null, revision = null) }
     }
+    private suspend fun spoken(row: VoiceRecording) = java.time.Instant.ofEpochMilli(row.createdAt).atZone(store.zone(row))
     fun openReview(id: String) = start("LOADING") {
         reviewWrite?.join()
-        val row = withContext(Dispatchers.IO) { checkNotNull(store.get(id)) }
+        val (row, spoken) = withContext(Dispatchers.IO) { checkNotNull(store.get(id)).let { it to spoken(it) } }
         check(row.state == "REVIEW")
-        mutable.update { it.copy(reviewId = id, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = VoiceDraft.parse(checkNotNull(row.review)), revision = null) }
+        mutable.update { it.copy(reviewId = id, spoken = spoken, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = VoiceDraft.parse(checkNotNull(row.review)), revision = null) }
     }
     /** Enqueue on Main before returning to Compose. The app-owned ordered chain
      * survives dismissal/rotation; a later snapshot can never write before an older one. */
@@ -204,7 +210,7 @@ class VoiceController(
         check(state.value.reviewId == id)
         mutable.update { it.copy(draft = retained, revision = null, phase = "REVISING") }
         val result = try {
-            checkNotNull(revise).invoke(before.normalized(), instruction).copy(transcript = before.transcript, revisionInstruction = instruction)
+            before.revised(checkNotNull(revise).invoke(before.normalized(), instruction), instruction, state.value.spoken.toLocalDate())
                 .also { require(it.valid) }
         } catch (error: Exception) {
             coroutineContext.ensureActive()
@@ -277,12 +283,12 @@ class VoiceController(
                 }
                 recorder = null
                 if (stopReason.isNotEmpty()) {
-                    withContext(Dispatchers.IO) { store.failed(row.id, stopReason) }
+                    withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else store.failed(row.id, stopReason) }
                     mutable.update { it.copy(message = stopReason) }
                 } else recognize(row.id, revision = revision)
             } catch (error: Exception) {
                 recorder = null
-                withContext(Dispatchers.IO) { store.failed(row.id, "RECORDING_FAILED") }
+                withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else { store.failed(row.id, "RECORDING_FAILED"); noteKept(row.id) } }
                 throw error
             }
         }
@@ -304,6 +310,9 @@ class VoiceController(
             stop()
         } else work?.cancel()
     }
+
+    /** Cancels and deletes the recording, even when recordings are otherwise kept. */
+    fun discard() { if (state.value.busy) { discarding = true; cancel() } }
 
     fun retry(id: String) = start("TRANSCRIBING") { recognize(id) }
     fun retryOffline(id: String) = start("TRANSCRIBING") { recognize(id, offlineOnly = true) }
@@ -368,7 +377,8 @@ class VoiceController(
                         } else if (row.reviewRequired && row.checklistTaskId == null) {
                             var draft = VoiceDraft.from(text.trim())
                             store.review(id, draft) // Persist text before analysis, and remove unretained audio.
-                            mutable.update { it.copy(reviewId = id, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = draft) }
+                            val spoken = spoken(row)
+                            mutable.update { it.copy(reviewId = id, spoken = spoken, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = draft) }
                             if (row.workspaceScope != null && analyze != null && state.value.analyze && connected()) {
                                 mutable.update { it.copy(phase = "ANALYZING") }
                                 try {
@@ -398,12 +408,12 @@ class VoiceController(
         } catch (error: Throwable) {
             // JNI decode cannot be interrupted. Cancel its result and apply the recorded retention choice.
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                try { store.failed(id, when (error) {
+                try { if (discarding && error is CancellationException) store.delete(id) else store.failed(id, when (error) {
                     is CancellationException -> "CANCELED"
                     is SpeechFailure -> error.code
                     is fi.bundo.data.TranscriptTooLong -> "TOO_LONG"
                     else -> "TRANSCRIPTION_FAILED"
-                }) }
+                }); noteKept(id) }
                 catch (_: CancellationException) { /* Revoked accounts retain interrupted audio for recovery. */ }
             }
             throw error
@@ -413,9 +423,12 @@ class VoiceController(
         }
     }
 
+    private suspend fun noteKept(id: String) { val kept = store.exportable(id); mutable.update { it.copy(kept = kept) } }
+
     private fun start(phase: String, operation: suspend () -> Unit) {
         if (!state.value.loaded || state.value.busy) return
-        mutable.update { it.copy(phase = phase, progress = 0f, seconds = 0, message = "") }
+        mutable.update { it.copy(phase = phase, progress = 0f, seconds = 0, message = "", kept = false) }
+        discarding = false
         work = scope.launch {
             try { operation() }
             catch (_: CancellationException) { mutable.update { it.copy(message = "CANCELED") } }
@@ -423,7 +436,7 @@ class VoiceController(
             catch (_: fi.bundo.data.TranscriptTooLong) { mutable.update { it.copy(message = "TOO_LONG") } }
             catch (_: RecordingStorageFull) { mutable.update { it.copy(message = "AUDIO_SPACE") } }
             catch (error: SpeechFailure) { mutable.update { it.copy(message = error.code) } }
-            catch (_: Exception) { mutable.update { it.copy(message = "FAILED") } }
+            catch (_: Exception) { mutable.update { it.copy(message = when (phase) { "INSTALLING" -> "INSTALL_FAILED"; "EXPORTING" -> "EXPORT_FAILED"; else -> "FAILED" }) } }
             catch (_: LinkageError) { mutable.update { it.copy(message = "FAILED") } }
             finally { mutable.update { it.copy(phase = "IDLE", level = 0f, recordingRevision = false) } }
         }

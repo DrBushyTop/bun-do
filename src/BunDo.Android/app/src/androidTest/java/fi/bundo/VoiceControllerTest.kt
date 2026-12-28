@@ -3,23 +3,34 @@ package fi.bundo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.InboxDatabase
-import fi.bundo.data.RecordingStore
 import fi.bundo.data.ModelFile
 import fi.bundo.data.ModelInstaller
 import fi.bundo.data.ModelManifest
+import fi.bundo.data.RecordingStore
 import fi.bundo.speech.VoiceController
-import kotlinx.coroutines.runBlocking
-import org.junit.Assert.*
-import org.junit.Test
-import org.junit.runner.RunWith
 import java.io.File
 import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class VoiceControllerTest {
-    @Test fun canceledNativeResultCannotCreateTaskOrRemoveAudio() = runBlocking {
+    @Test fun canceledNativeResultCannotCreateTaskOrRemoveAudio() = interrupted({ it.cancel() }) { database, store, id ->
+        assertEquals("CANCELED", database.recordings().get(id)!!.reason)
+        assertTrue(store.audio(id).exists())
+        assertEquals(1, database.recordings().all().size)
+    }
+
+    @Test fun discardedRecordingIsDeletedEvenWhenRecordingsAreKept() = interrupted({ it.discard() }) { database, store, id ->
+        assertNull(database.recordings().get(id))
+        assertFalse(store.audio(id).exists())
+    }
+
+    private fun interrupted(interrupt: (VoiceController) -> Unit, check: suspend (InboxDatabase, RecordingStore, String) -> Unit) = runBlocking {
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val context = instrumentation.targetContext
         val name = "voice-controller-${UUID.randomUUID()}.db"
@@ -40,7 +51,7 @@ class VoiceControllerTest {
             instrumentation.runOnMainSync {
                 controller = VoiceController(context, store, ModelInstaller(modelRoot, manifest)) { _, _ ->
                     decoderStarted.countDown()
-                    check(decoderRelease.await(10, TimeUnit.SECONDS))
+                    kotlin.check(decoderRelease.await(10, TimeUnit.SECONDS))
                     "Late transcript must not commit"
                 }
             }
@@ -50,15 +61,13 @@ class VoiceControllerTest {
             store.audio(recording.id).writeBytes(byteArrayOf(0, 1))
             instrumentation.runOnMainSync { controller.retry(recording.id) }
             assertTrue(decoderStarted.await(10, TimeUnit.SECONDS))
-            instrumentation.runOnMainSync { controller.cancel() }
+            instrumentation.runOnMainSync { interrupt(controller) }
             decoderRelease.countDown()
             await { !controller.state.value.busy }
-            assertEquals("CANCELED", database.recordings().get(recording.id)!!.reason)
             assertTrue(database.inbox().intents().isEmpty())
-            assertTrue(store.audio(recording.id).exists())
+            check(database, store, recording.id)
             instrumentation.runOnMainSync { controller.permissionDenied() }
             assertEquals("PERMISSION", controller.state.value.message)
-            assertEquals(1, database.recordings().all().size)
         } finally {
             decoderRelease.countDown()
             instrumentation.runOnMainSync { controller.close() }

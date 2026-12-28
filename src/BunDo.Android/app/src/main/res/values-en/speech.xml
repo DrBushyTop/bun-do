@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_sign_in_required">Sign in from account settings for online speech, or choose Parakeet in voice settings.</string>
-    <string name="voice_online_failed">Online transcription did not finish. Check your connection and try again.</string>
+    <string name="voice_sign_in_required">Sign in or download speech recognition under Offline speech.</string>
+    <string name="voice_online_failed">Couldn\'t transcribe the recording. Check your connection and try again.</string>
 </resources>

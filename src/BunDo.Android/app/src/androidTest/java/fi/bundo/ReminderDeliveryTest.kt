@@ -22,18 +22,22 @@ class ReminderDeliveryTest {
         var allowed = true
         var posts = 0
         var alerts = 0
+        var room = 100
         var visible = emptySet<String>()
         var next: Instant? = null
         var beforePost: (() -> Unit)? = null
+        override val capacity get() = room
         override fun permitted() = allowed
         override fun cancel() { visible = emptySet() }
-        override fun visible() = visible.isNotEmpty()
-        override fun post(candidates: List<ReminderCandidate>, window: Long, silent: Boolean): Boolean {
+        override fun showing(keys: Set<String>) = visible.intersect(keys)
+        override fun remove(keys: Set<String>, waiting: Int) { visible = visible - keys }
+        override fun post(candidates: List<ReminderCandidate>, waiting: Int, silent: Boolean): Set<String> {
             beforePost?.invoke()
             posts++
             if (!silent) alerts++
-            visible = candidates.map { it.key }.toSet()
-            return true
+            val fitted = candidates.take(room - visible.size).map { it.key }.toSet()
+            visible = visible + fitted
+            return fitted
         }
         override fun schedule(at: Instant?) { next = at }
     }
@@ -58,6 +62,14 @@ class ReminderDeliveryTest {
         .put("id", id).put("title", "Buy milk").put("lifecycle", "OPEN")
         .put("due", JSONObject().put("kind", "DATE_TIME").put("instant", due.toString()))
         .put("dueVersion", JSONObject().put("fieldVersion", "1")).put("deletionVersion", "1").put("snoozeVersion", "1")
+    private suspend fun candidate(data: AccountData, id: String) =
+        ReminderCoordinator.candidates(data, data.database.reminders().settings()!!).single { it.task.id == id }
+    private suspend fun swipe(data: AccountData, sink: Sink, id: String, at: Instant) = candidate(data, id).let {
+        assertTrue(it.key in sink.visible)
+        ReminderCoordinator(data, sink).dismissed(it.key, it.task.scope, id, at)
+    }
+    private suspend fun showing(data: AccountData, sink: Sink) =
+        ReminderCoordinator.candidates(data, data.database.reminders().settings()!!).filter { it.key in sink.visible }.map { it.task.id }.toSet()
     private suspend fun put(data: AccountData, state: SharedWorkspace, task: JSONObject) = data.lease.access {
         data.database.shared().saveProjection(SharedProjection(state.scope, task.getString("id"), task.toString()))
     }
@@ -136,7 +148,7 @@ class ReminderDeliveryTest {
         }
     }
 
-    @Test fun successiveSyncBatchesReplaceSilentlyAndDismissalSurvivesCoordinatorRestart() = runBlocking {
+    @Test fun successiveSyncBatchesArriveSilentlyAndADismissedReminderStaysAway() = runBlocking {
         fixture { data, state, sink ->
             put(data, state, task("page-one"))
             ReminderCoordinator(data, sink).reconcile(now)
@@ -145,26 +157,156 @@ class ReminderDeliveryTest {
             ReminderCoordinator(data, sink).reconcile(now.plusSeconds(5))
             assertEquals(2, sink.posts); assertEquals(1, sink.alerts)
             assertEquals(2, sink.visible.size)
-            sink.cancel() // User dismisses the summary.
+            for (id in listOf("page-one", "page-two")) swipe(data, sink, id, now.plusSeconds(6))
+            assertTrue(sink.visible.isEmpty())
             put(data, state, task("page-three"))
             ReminderCoordinator(data, sink).reconcile(now.plusSeconds(10))
-            assertEquals(2, sink.posts); assertTrue(sink.visible.isEmpty())
+            assertEquals(1, sink.visible.size); assertEquals(1, sink.alerts) // Only the new one, without a sound.
             ReminderCoordinator(data, sink).reconcile(now.plusSeconds(901))
-            assertEquals(2, sink.posts) // Suppressed pages do not form a later catch-up storm.
+            assertEquals(3, sink.posts)
             put(data, state, task("next-window", now.plusSeconds(902)))
             ReminderCoordinator(data, sink).reconcile(now.plusSeconds(902))
-            assertEquals(3, sink.posts); assertEquals(2, sink.alerts)
+            assertEquals(4, sink.posts); assertEquals(2, sink.alerts)
         }
     }
 
-    @Test fun invalidatedSummaryCannotBeRecreatedByAnotherPageInTheSameWindow() = runBlocking {
+    @Test fun finishingOneReminderNeverHidesOrMutesAnotherDueInTheSameWindow() = runBlocking {
         fixture { data, state, sink ->
-            put(data, state, task("first"))
+            put(data, state, task("first")); put(data, state, task("beside"))
+            put(data, state, task("second", now.plusSeconds(300)))
             ReminderCoordinator(data, sink).reconcile(now)
+            assertEquals(2, sink.visible.size)
             put(data, state, task("first").put("lifecycle", "COMPLETED"))
-            put(data, state, task("second"))
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(60))
+            assertEquals(1, sink.visible.size); assertEquals(1, sink.posts)
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(300))
+            assertEquals(2, sink.visible.size); assertEquals(2, sink.alerts)
+        }
+    }
+
+    @Test fun remindersThatDoNotFitTakeThePlaceOfTheNextOneHandled() = runBlocking {
+        fixture { data, state, sink ->
+            sink.room = 2
+            repeat(3) { put(data, state, task("task-$it", now.minusSeconds(60L - it))) }
+            ReminderCoordinator(data, sink).reconcile(now)
+            assertEquals(2, sink.visible.size)
+            put(data, state, task("task-0", now.minusSeconds(60)).put("lifecycle", "COMPLETED"))
             ReminderCoordinator(data, sink).reconcile(now.plusSeconds(5))
-            assertEquals(1, sink.posts); assertTrue(sink.visible.isEmpty())
+            assertEquals(2, sink.visible.size); assertEquals(1, sink.alerts)
+        }
+    }
+
+    @Test fun aReminderThatNeverFittedIsStillShownDaysLater() = runBlocking {
+        fixture { data, state, sink ->
+            sink.room = 1
+            put(data, state, task("older", now.minusSeconds(60))); put(data, state, task("newer"))
+            ReminderCoordinator(data, sink).reconcile(now)
+            assertEquals(setOf("newer"), showing(data, sink))
+            put(data, state, task("newer").put("lifecycle", "COMPLETED"))
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertEquals(setOf("older"), showing(data, sink)); assertEquals(1, sink.alerts)
+        }
+    }
+
+    @Test fun aTaskComingDueIsHeardEvenWhenOldRemindersFillTheRoom() = runBlocking {
+        fixture { data, state, sink ->
+            sink.room = 2
+            put(data, state, task("oldest", now.minusSeconds(120))); put(data, state, task("old", now.minusSeconds(60)))
+            put(data, state, task("today", now.plusSeconds(7200)))
+            ReminderCoordinator(data, sink).reconcile(now)
+            assertEquals(setOf("oldest", "old"), showing(data, sink))
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(7200))
+            assertEquals(setOf("old", "today"), showing(data, sink)); assertEquals(2, sink.alerts)
+            repeat(3) { ReminderCoordinator(data, sink).reconcile(now.plusSeconds(7300L + it)) }
+            assertEquals(2, sink.posts) // Nothing swaps back and forth.
+            swipe(data, sink, "old", now.plusSeconds(9000))
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(9001))
+            assertEquals(setOf("oldest", "today"), showing(data, sink)); assertEquals(2, sink.alerts)
+        }
+    }
+
+    @Test fun anEarlierReminderTimeDoesNotBringBackSwipedOnes() = runBlocking {
+        fixture { data, state, sink ->
+            fun dated(id: String) = task(id).put("due", JSONObject().put("kind", "DATE_ONLY").put("localDate", "2026-09-15").put("zoneId", "Europe/Helsinki"))
+            put(data, state, dated("kept")); put(data, state, dated("swiped"))
+            ReminderCoordinator(data, sink).reconcile(now)
+            swipe(data, sink, "swiped", now)
+            ReminderCoordinator.updateSettings(data) { it.copy(dateOnlyTime = "08:00") }
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertEquals(setOf("kept"), showing(data, sink))
+        }
+    }
+
+    @Test fun aRestartSilentlyBringsBackWhatWasShowingButNotWhatWasSwipedAway() = runBlocking {
+        fixture { data, state, sink ->
+            put(data, state, task("kept")); put(data, state, task("swiped"))
+            ReminderCoordinator(data, sink).reconcile(now)
+            swipe(data, sink, "swiped", now)
+            val kept = sink.visible
+            assertEquals(1, kept.size)
+            sink.visible = emptySet() // Android drops every notification when the phone restarts.
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(2 * 86_400L))
+            assertEquals(kept, sink.visible); assertEquals(1, sink.alerts)
+        }
+    }
+
+    @Test fun changedSettingsKeepOldRemindersUpAndSwipedOnesAway() = runBlocking {
+        fixture { data, state, sink ->
+            put(data, state, task("kept")); put(data, state, task("swiped"))
+            ReminderCoordinator(data, sink).reconcile(now)
+            swipe(data, sink, "swiped", now)
+            ReminderCoordinator.updateSettings(data) { it.copy(allTasks = true) }
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertEquals(1, sink.visible.size)
+            ReminderCoordinator.updateSettings(data) { it.copy(enabled = false) }
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertTrue(sink.visible.isEmpty())
+            ReminderCoordinator.updateSettings(data) { it.copy(enabled = true) }
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertEquals(1, sink.visible.size)
+        }
+    }
+
+    @Test fun takingBackAHiddenOldTaskBringsItsReminderBack() = runBlocking {
+        fixture { data, state, sink ->
+            put(data, state, task())
+            ReminderCoordinator(data, sink).reconcile(now)
+            val later = now.plusSeconds(3 * 86_400L)
+            put(data, state, task().put("snoozedUntil", later.plusSeconds(3600).toString()).put("snoozeVersion", "2"))
+            ReminderCoordinator(data, sink).reconcile(later)
+            assertTrue(sink.visible.isEmpty())
+            put(data, state, task().put("snoozeVersion", "3"))
+            ReminderCoordinator(data, sink).reconcile(later.plusSeconds(5))
+            assertEquals(1, sink.visible.size)
+        }
+    }
+
+    @Test fun twoSyncsAcrossAQuarterHourMakeOneSound() = runBlocking {
+        fixture { data, state, sink ->
+            val justBefore = Instant.parse("2026-09-15T10:14:50Z")
+            put(data, state, task("one"))
+            ReminderCoordinator(data, sink).reconcile(justBefore)
+            put(data, state, task("two"))
+            ReminderCoordinator(data, sink).reconcile(justBefore.plusSeconds(15))
+            assertEquals(2, sink.visible.size); assertEquals(1, sink.alerts)
+        }
+    }
+
+    @Test fun aReminderStaysUpPastADayUntilItsTaskIsHandled() = runBlocking {
+        fixture { data, state, sink ->
+            put(data, state, task())
+            ReminderCoordinator(data, sink).reconcile(now)
+            ReminderCoordinator(data, sink).reconcile(now.plusSeconds(3 * 86_400L))
+            assertEquals(1, sink.visible.size); assertEquals(1, sink.posts)
+        }
+    }
+
+    @Test fun postponingIsCountedForItsOwnTaskOnly() = runBlocking {
+        fixture { data, state, _ ->
+            put(data, state, task("milk")); put(data, state, task("bread"))
+            data.database.reminders().delivered(listOf(1L, 2L, 3L).map { ReminderDelivery(fi.bundo.reminders.ReminderMoves.key(state.scope, "milk", it), it) })
+            val moves = ReminderCoordinator.candidates(data, data.database.reminders().settings()!!).associate { it.task.id to it.task.moves }
+            assertEquals(mapOf("milk" to 3, "bread" to 0), moves)
         }
     }
 

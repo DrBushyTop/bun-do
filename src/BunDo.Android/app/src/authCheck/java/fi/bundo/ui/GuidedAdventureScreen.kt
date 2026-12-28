@@ -3,8 +3,8 @@ package fi.bundo.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,9 +13,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.*
 import fi.bundo.speech.VoiceController
@@ -33,15 +33,16 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
     var minutes by rememberSaveable { mutableStateOf("") }
     var draft by remember(creation?.id) { mutableStateOf(creation?.draft) }
     var confirmCancel by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     var recording by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
-    Column(Modifier.fillMaxSize().widthIn(max = 640.dp).verticalScroll(rememberScrollState()).imePadding().padding(24.dp)
+    Column(Modifier.fillMaxSize().widthIn(max = 640.dp)) {
+    PageHeader(stringResource(R.string.guided_title), onBack, label = R.string.guided_back)
+    Column(Modifier.verticalScroll(rememberScrollState()).imePadding().padding(horizontal = 16.dp, vertical = 8.dp)
         .testTag("adventure-creator"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        TextButton(onClick = onBack) { Text(stringResource(R.string.guided_back)) }
-        Text(stringResource(R.string.guided_title), style = MaterialTheme.typography.headlineSmall)
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (failed) Text(stringResource(R.string.guided_error), color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("guided-error"))
+        if (failed) ConnectionNote(stringResource(R.string.guided_error), Modifier.testTag("guided-error"))
         if (creation?.stage == "ENDED") {
             Text(stringResource(R.string.guided_ended), modifier = Modifier.testTag("guided-ended"))
             Button(onClick = onDiscard) { Text(stringResource(R.string.guided_acknowledge)) }
@@ -49,39 +50,41 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
             AdventureArtwork("dojo-garden")
             Text(stringResource(R.string.guided_pending))
             if (creation?.stage in listOf("APPROVED", "QUEUED")) Button(onClick = onResume, enabled = !busy,
-                modifier = Modifier.testTag("guided-resume")) { Text(stringResource(R.string.guided_resume)) }
+                modifier = Modifier.testTag("guided-resume")) { Text(stringResource(R.string.continue_action)) }
             else Text(stringResource(R.string.guided_other_device))
-            if (remote != null) TextButton(onClick = { confirmCancel = true }, enabled = !busy) { Text(stringResource(R.string.guided_cancel)) }
+            if (remote != null) TextButton(onClick = { confirmCancel = true }, enabled = !busy, danger = true) { Text(stringResource(R.string.guided_cancel)) }
         } else if (draft != null) {
             Text(stringResource(R.string.guided_review_hint))
             OutlinedTextField(draft!!.title, { draft = draft!!.copy(title = it) }, label = { Text(stringResource(R.string.guided_name)) },
                 modifier = Modifier.fillMaxWidth().testTag("guided-name"))
             draft!!.phases.forEachIndexed { index, phase ->
                 fun update(p: GuidedPhase) { draft = draft!!.copy(phases = draft!!.phases.toMutableList().apply { set(index, p) }) }
-                Text(stringResource(if (phase.rootId == null) R.string.guided_new_task else R.string.guided_existing_task), style = MaterialTheme.typography.titleMedium)
+                SectionLabel(stringResource(if (phase.rootId == null) R.string.guided_new_task else R.string.guided_existing_task))
                 if (phase.rootId == null) OutlinedTextField(phase.taskTitle.orEmpty(), { update(phase.copy(taskTitle = it)) },
                     label = { Text(stringResource(R.string.guided_task)) }, modifier = Modifier.fillMaxWidth().testTag("guided-task-$index"))
                 else Text(tasks[phase.rootId]?.optString("title") ?: stringResource(R.string.adventure_source_unavailable))
                 OutlinedTextField(phase.name, { update(phase.copy(name = it)) }, label = { Text(stringResource(R.string.adventure_phase_name)) }, modifier = Modifier.fillMaxWidth())
-                Text(stringResource(R.string.guided_difficulty), style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { (1..3).forEach { stars ->
-                    val label = stringResource(R.string.guided_stars, stars)
-                    FilterChip(phase.stars == stars, { update(phase.copy(stars = stars)) }, label = { Text(stars.toString()) }, modifier = Modifier.semantics { contentDescription = label }) } }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionLabel(stringResource(R.string.guided_difficulty))
+                    ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
+                        val label = stringResource(R.string.guided_stars, stars)
+                        Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.semantics { contentDescription = label }, phase.stars == stars) } }
+                }
                 OutlinedTextField(phase.minutes.takeIf { it > 0 }?.toString().orEmpty(), { update(phase.copy(minutes = it.toIntOrNull() ?: 0)) },
-                    label = { Text(stringResource(R.string.adventure_minutes)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
+                    label = { Text(stringResource(R.string.adventure_minutes)) }, keyboardOptions = NumberKeys, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 TextButton(onClick = {
                     keyboard?.hide(); focus.clearFocus(force = true)
                     draft = draft!!.copy(phases = draft!!.phases.filterIndexed { i, _ -> i != index })
                 },
-                    modifier = Modifier.testTag("guided-remove-$index")) { Text(stringResource(R.string.guided_remove)) }
+                    modifier = Modifier.offset(x = (-10).dp).testTag("guided-remove-$index")) { Text(stringResource(R.string.guided_remove)) }
                 HorizontalDivider()
             }
             Text(stringResource(R.string.adventure_estimate_hint), style = MaterialTheme.typography.bodySmall)
             val valid = runCatching { GuidedDraft.read(draft!!.json()) }.isSuccess
             if (!valid) Text(stringResource(R.string.guided_invalid), color = MaterialTheme.colorScheme.error)
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); onApprove(draft!!) }, enabled = !busy && canStart && valid,
-                modifier = Modifier.testTag("guided-approve")) { Text(stringResource(R.string.guided_approve)) }
-            TextButton(onClick = onDiscard, enabled = !busy) { Text(stringResource(R.string.guided_discard)) }
+                modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("guided-approve")) { Text(stringResource(R.string.guided_approve)) }
+            TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth().testTag("guided-discard"), enabled = !busy, danger = true) { Text(stringResource(R.string.guided_discard)) }
         } else {
             val invalidOutcome = outcome.isNotEmpty() && (outcome.isBlank() || outcome.length > 1000 || outcome.any(Char::isISOControl))
             val invalidTime = minutes.isNotEmpty() && minutes.toIntOrNull() !in 1..1440
@@ -103,13 +106,15 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                     SettingChoiceRow(idea, outcome == idea, { outcome = idea }, Modifier.testTag("guided-idea-$index"), enabled = !busy)
                 } }
             }
-            Text(stringResource(R.string.guided_time), style = MaterialTheme.typography.titleMedium)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (preset in listOf("15", "30", "60", "")) FilterChip(selected = minutes == preset,
-                    onClick = { minutes = preset }, modifier = Modifier.heightIn(min = 48.dp).testTag("guided-time-$preset"),
-                    label = { Text(if (preset.isEmpty()) stringResource(R.string.guided_no_limit) else stringResource(R.string.guided_minutes_preset, preset)) })
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel(stringResource(R.string.guided_time))
+                ChoiceRow(Modifier.selectableGroup()) {
+                    for (preset in listOf("15", "30", "60", "")) Choice(
+                        if (preset.isEmpty()) stringResource(R.string.guided_no_limit) else stringResource(R.string.guided_minutes_preset, preset),
+                        { minutes = preset }, Modifier.testTag("guided-time-$preset"), minutes == preset)
+                }
             }
-            OutlinedTextField(minutes, { minutes = it }, label = { Text(stringResource(R.string.guided_custom_minutes)) }, singleLine = true,
+            OutlinedTextField(minutes, { minutes = it }, label = { Text(stringResource(R.string.guided_custom_minutes)) }, keyboardOptions = NumberKeys, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("guided-time"), isError = invalidTime,
                 supportingText = { if (invalidTime) Text(stringResource(R.string.guided_time_invalid), Modifier.testTag("guided-time-error")) })
             Text(stringResource(R.string.guided_preview_hint), style = MaterialTheme.typography.bodySmall)
@@ -120,6 +125,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
             }
         }
     }
+    }
     if (recording && voice != null) VoiceSheet(voice,
         onDismiss = { recording = false }, onType = { recording = false }, onSaved = {},
         target = voiceTarget, autoStart = true, useDraftLabel = stringResource(R.string.guided_use_recording),
@@ -128,7 +134,8 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                 .joinToString(". ").replace(Regex("\\s+"), " ").trim()
             recording = false
         })
-    if (confirmCancel) AlertDialog(onDismissRequest = { confirmCancel = false }, title = { Text(stringResource(R.string.guided_cancel)) },
-        text = { Text(stringResource(R.string.guided_cancel_hint)) }, confirmButton = { TextButton(onClick = { confirmCancel = false; onCancel() }) {
-            Text(stringResource(R.string.guided_cancel)) } }, dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.adventure_not_now)) } })
+    if (confirmDiscard) BunDialog(stringResource(R.string.guided_discard), { confirmDiscard = false }, action = stringResource(R.string.guided_discard), danger = true,
+        actionTag = "guided-confirm-discard", onAction = { confirmDiscard = false; onDiscard() }) { Text(stringResource(R.string.voice_discard_confirm)) }
+    if (confirmCancel) BunDialog(stringResource(R.string.guided_cancel), { confirmCancel = false }, action = stringResource(R.string.guided_cancel), danger = true,
+        actionTag = "guided-confirm-cancel", onAction = { confirmCancel = false; onCancel() }) { Text(stringResource(R.string.guided_cancel_hint)) }
 }

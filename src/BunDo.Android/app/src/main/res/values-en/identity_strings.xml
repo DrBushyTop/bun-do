@@ -10,8 +10,8 @@
     <string name="identity_cancelled">Sign-in cancelled. You can try again.</string>
     <string name="identity_signed_out">Signed out of Bun Do. The browser may remember your Microsoft account.</string>
     <string name="identity_failed">Microsoft sign-in failed. Check your connection and try signing in again.</string>
-    <string name="identity_api_rejected">Bun Do could not verify your access. Try signing in again. Saved work stays on this phone.</string>
-    <string name="identity_api_unavailable">Bun Do could not connect. Check your internet connection and try again. Saved work stays on this phone.</string>
+    <string name="identity_api_rejected">Bun Do couldn\'t verify your access. Try signing in again. Saved work stays on this phone.</string>
+    <string name="identity_api_unavailable">Bun Do couldn\'t connect. Check your internet connection and try again. Saved work stays on this phone.</string>
     <string name="identity_sign_in">Sign in with Microsoft</string>
     <string name="identity_refresh">Reconnect this device</string>
     <string name="identity_sign_out">Sign out</string>
