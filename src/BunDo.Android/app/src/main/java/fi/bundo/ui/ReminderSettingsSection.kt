@@ -8,15 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.ui.platform.LocalConfiguration
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -32,10 +26,11 @@ import fi.bundo.data.ReminderCoordinator
 import fi.bundo.data.ReminderSettings
 import fi.bundo.reminders.AndroidReminders
 import fi.bundo.reminders.ReminderWorker
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.flow.map
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 @Composable
 internal fun ReminderSettingsSection(data: AccountData) {
@@ -99,10 +94,9 @@ internal fun ReminderSettingsSection(data: AccountData) {
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
             }) { Text(stringResource(R.string.reminders_system_settings)) }
         }
-        val locale = LocalConfiguration.current.locales[0]
         val time = LocalTime.parse(settings.dateOnlyTime)
         val chooseTime = rememberTimeChooser { chosen -> save { it.copy(dateOnlyTime = chosen.format(DateTimeFormatter.ofPattern("HH:mm"))) } }
-        SettingsNavigationRow(stringResource(R.string.reminders_time), { chooseTime(time) }, Modifier.testTag("reminders-time"), value = time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)),
+        SettingsNavigationRow(stringResource(R.string.reminders_time), { chooseTime(time) }, Modifier.testTag("reminders-time"), value = timeText(time),
             enabled = !busy && saved != null)
         HelpDisclosure(stringResource(R.string.reminders_details)) {
             Text(stringResource(R.string.reminders_approximate))

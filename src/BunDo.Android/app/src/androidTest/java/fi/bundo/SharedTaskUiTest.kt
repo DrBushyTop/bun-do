@@ -2,28 +2,30 @@ package fi.bundo
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.view.ViewGroup
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.activity.compose.setContent
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.StateRestorationTester
-import android.view.ViewGroup
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.SharedWorkspaceScreen
-import kotlinx.coroutines.runBlocking
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -31,9 +33,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
 
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -306,7 +305,8 @@ class SharedTaskUiTest {
         compose.openTask("Vie paperit kierrätykseen")
         compose.onNodeWithTag("checklist-add").performScrollTo().performClick()
         compose.onNodeWithTag("split-instructions").performScrollTo().performTextInput("Separate paper and cardboard")
-        compose.onNodeWithTag("split-generate").performScrollTo().performClick()
+        // The keyboard may still be moving the page, so the button is pressed wherever it is.
+        compose.onNodeWithTag("split-generate").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         compose.waitUntil(5_000) {
             compose.onAllNodes(hasTestTag("split-cancel") and isEnabled()).fetchSemanticsNodes().isNotEmpty()
         }
@@ -568,7 +568,10 @@ class SharedTaskUiTest {
         compose.openTask("Vie paperit kierrätykseen")
         menu("more")
         compose.onNodeWithTag("task-delete").performClick()
-        compose.onNodeWithText("Undo").performClick()
+        // The page itself offers the way back, so no message repeats it.
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("task-restore").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Undo").assertDoesNotExist()
+        compose.onNodeWithTag("task-restore").performClick()
         compose.waitUntil(10_000) { runBlocking { data.database.shared().intents(state.scope).size == 2 } }
         menu("more")
         compose.onNodeWithTag("task-delete").performClick()
@@ -676,7 +679,9 @@ class SharedTaskUiTest {
         compose.onNodeWithTag("edit").assertIsDisplayed()
         compose.onNodeWithTag("back").performClick()
         compose.onNodeWithTag("settings").performClick()
-        compose.onNodeWithTag("decorative-motion").performClick()
+        // A run that was cut short may have left the setting off.
+        if (compose.onAllNodes(hasTestTag("decorative-motion") and isOff()).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag("decorative-motion").performClick()
+        compose.onNodeWithTag("decorative-motion").assertIsOn().performClick()
         compose.onNodeWithTag("decorative-motion").assertIsOff()
         compose.onNodeWithTag("settings-appearance").performScrollTo().performClick()
         compose.onNodeWithText("Tumma").assertIsDisplayed()

@@ -10,17 +10,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import fi.bundo.R
 import fi.bundo.data.AccountData
 import fi.bundo.data.AccountStore
@@ -29,9 +28,9 @@ import fi.bundo.data.RecoveryExport
 import fi.bundo.data.RecoveryText
 import fi.bundo.identity.SignInModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.flow.combine
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -246,20 +245,17 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                     }
                     if (signedIn) HelpDisclosure(stringResource(R.string.account_switch)) { signInChoices() } else signInChoices()
                     if (signedIn) {
+                        OutlinedButton(onClick = { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
+                            enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-sign-out")) { Text(stringResource(R.string.identity_sign_out)) }
                         HelpDisclosure(stringResource(R.string.account_diagnostics), Modifier.testTag("account-diagnostics")) {
                             Text(stringResource(model.status))
                             if (accounts.unexpectedFiles) Text(stringResource(R.string.account_installation_reset))
                             OutlinedButton(onClick = { model.refresh() }, enabled = !model.busy && !working,
                                 modifier = Modifier.fillMaxWidth().testTag("account-refresh")) { Text(stringResource(R.string.identity_refresh)) }
                         }
-                        OutlinedButton(onClick = { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
-                            enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-sign-out")) { Text(stringResource(R.string.identity_sign_out)) }
-                        HelpDisclosure(stringResource(R.string.account_remove_device_data), Modifier.testTag("account-delete-details")) {
-                            Text(stringResource(R.string.account_delete_warning))
-                            OutlinedButton(onClick = { confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) } },
-                                enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-delete")) {
-                                Text(stringResource(R.string.account_delete_sign_out), color = MaterialTheme.colorScheme.error)
-                            }
+                        TextButton(onClick = { confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) } },
+                            enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-delete")) {
+                            Text(stringResource(R.string.account_delete_sign_out), color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -286,24 +282,10 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
         }
     }
     pendingAction?.let { action ->
-        Dialog(onDismissRequest = { pendingAction = null }) {
-            Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
-                Column(Modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        Text(stringResource(action.title), style = MaterialTheme.typography.headlineSmall)
-                        Text(stringResource(R.string.account_pending, records.size, recordings) + "\n\n" + stringResource(action.body))
-                    }
-                    // Explicit rows keep multiline actions separate at Android's largest font size.
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(danger = action.title == R.string.account_delete_sign_out, onClick = { pendingAction = null; action.run() }, enabled = !model.busy && !working,
-                            modifier = Modifier.fillMaxWidth()) { Text(stringResource(action.button)) }
-                        TextButton(onClick = { pendingAction = null }, modifier = Modifier.fillMaxWidth()) {
-                            Text(stringResource(R.string.account_cancel))
-                        }
-                    }
-                }
-            }
+        BunDialog(stringResource(action.title), { pendingAction = null }, action = stringResource(action.button), enabled = !model.busy && !working,
+            danger = action.title == R.string.account_delete_sign_out, onAction = { pendingAction = null; action.run() }) {
+            Text(stringResource(R.string.account_pending, records.size, recordings))
+            Text(stringResource(action.body))
         }
     }
 }

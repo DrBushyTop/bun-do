@@ -19,7 +19,7 @@ becoming closer does not silently move existing work.
 
 ## Capture and task work
 
-The queue voice button starts recording after microphone permission. Show elapsed time, Stop, Cancel and Type. Stop produces a durable, editable transcript and optional task/checklist analysis before Save. Settings owns Automatic versus On device speech, Parakeet setup, separate online analysis and opt-in audio history. Default audio is temporary and is removed after transcription or failure. Keep retry/export/delete only for retained audio, out of the primary capture path. Draft text survives audio cleanup and remains available in Settings.
+The queue voice button starts recording after microphone permission. Show elapsed time, Stop, Cancel and Type. Choosing Type deletes the recording, whatever the retention setting. Stop produces a durable, editable transcript and optional task/checklist analysis before Save. Settings owns Automatic versus On device speech, Parakeet setup, separate online analysis and opt-in audio history. Default audio is temporary and is removed after transcription or failure. Keep retry/export/delete only for retained audio, out of the primary capture path. Draft text survives audio cleanup and remains available in Settings.
 
 Typed capture starts with one text field. Description and due editing remain available without requiring a metadata form. Save commits locally and Back preserves a draft. Task detail opens with the
 title, date, why, next step, linked work and steps. A single content scroller
@@ -58,7 +58,7 @@ Normal account screens show account/household identity and useful actions. Hide 
 
 Keep the full recovery experience from [Issue 21](https://github.com/DrBushyTop/bun-do/issues/21): current shared state beside retained intent, explicit reapply/copy/dismiss, same-account export/import and interrupted/low-storage snapshot recovery. Pending text survives refresh. Claims, completion and deletion are never bulk-replayed across an expired identity or epoch. Technical state appears only when it explains a needed action.
 
-Delete offers Undo and later Restore while retained. A purged task cannot be silently revived. Show actual recovery limitations without adding self-service workspace delete/undelete countdowns, which belong to V2. Account-switch callbacks cannot expose the previous account's content.
+A deleted task stays on screen with Restore, which also remains available later while the task is retained. A purged task cannot be silently revived. Show actual recovery limitations without adding self-service workspace delete/undelete countdowns, which belong to V2. Account-switch callbacks cannot expose the previous account's content.
 
 ## Activity and Together
 

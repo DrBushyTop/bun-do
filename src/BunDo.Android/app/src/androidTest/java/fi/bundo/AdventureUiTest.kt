@@ -11,19 +11,18 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.ui.*
+import java.io.File
+import java.util.Locale
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
 class AdventureUiTest {
@@ -133,7 +132,7 @@ class AdventureUiTest {
         val choice = json.getJSONObject("board").getJSONObject("batch").getJSONArray("proposals").getJSONObject(0).getString("id")
         screenshot("adventure-en-chooser")
         compose.onNodeWithTag("adventure-proposal-$choice").performScrollTo().performClick()
-        compose.onNodeWithTag("adventure-accept").performScrollTo().assertIsEnabled().performClick()
+        compose.onNodeWithTag("adventure-accept").assertIsEnabled().performClick()
         assertEquals("accept", action!!.getString("action")); assertEquals(choice, action!!.getString("proposalId"))
         screenshot("adventure-en-preview")
     }
@@ -142,7 +141,7 @@ class AdventureUiTest {
         compose.onNodeWithTag("adventure-task-${root.getString("id")}").performScrollTo().assertTextEquals("Shopping list")
         compose.onNodeWithTag("adventure-edit").performScrollTo().performClick()
         compose.onNodeWithTag("adventure-phase-name-0").performScrollTo().performTextReplacement("Gather supper")
-        compose.onNodeWithTag("adventure-save").performScrollTo().performClick()
+        compose.onNodeWithTag("adventure-save").performClick()
         assertEquals("edit", action!!.getString("action"))
         assertEquals("Gather supper", action!!.getJSONObject("draft").getJSONArray("phases").getJSONObject(0).getString("name"))
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
@@ -171,25 +170,25 @@ class AdventureUiTest {
         val json = adventureFixture(state, root, active = false); screen(json)
         val id = json.getJSONObject("board").getJSONObject("batch").getJSONArray("proposals").getJSONObject(0).getString("id")
         compose.onNodeWithTag("adventure-proposal-$id").performScrollTo().performClick()
-        compose.onNodeWithTag("adventure-accept").performScrollTo().performClick()
+        compose.onNodeWithTag("adventure-accept").performClick()
         compose.runOnIdle { requestBusy = true }
-        compose.onNodeWithTag("adventure-dialog-busy").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("adventure-dialog-busy").assertIsDisplayed()
         compose.onNodeWithTag("adventure-accept").assertIsNotEnabled()
         compose.runOnIdle { requestBusy = false; requestFailed = true }
-        compose.onNodeWithTag("adventure-dialog-error").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("adventure-accept").performScrollTo().assertTextEquals("Retry").performClick()
+        compose.onNodeWithTag("adventure-dialog-error").assertIsDisplayed()
+        compose.onNodeWithTag("adventure-accept").assertTextEquals("Retry").performClick()
         screenshot("adventure-en-accept-error")
     }
     @Test fun failedEditPreservesDraftAndExplainsRetryInsideEditor() {
         screen()
         compose.onNodeWithTag("adventure-edit").performScrollTo().performClick()
         compose.onNodeWithTag("adventure-phase-name-0").performScrollTo().performTextReplacement("Gather supper")
-        compose.onNodeWithTag("adventure-save").performScrollTo().performClick()
+        compose.onNodeWithTag("adventure-save").performClick()
         compose.runOnIdle { requestFailed = true }
-        compose.onNodeWithTag("adventure-dialog-error").performScrollTo().assertIsDisplayed()
-        compose.onNodeWithTag("adventure-save").performScrollTo().assertTextEquals("Retry").performClick()
+        compose.onNodeWithTag("adventure-dialog-error").assertIsDisplayed()
+        compose.onNodeWithTag("adventure-save").assertTextEquals("Retry").performClick()
         assertEquals("Gather supper", action!!.getJSONObject("draft").getJSONArray("phases").getJSONObject(0).getString("name"))
-        compose.onNodeWithTag("adventure-save").performScrollTo()
+        compose.onNodeWithTag("adventure-save")
         screenshot("adventure-en-edit-error")
     }
     @Test fun queueIgnoresAStaleVisibleRowWhileItsCanonicalGenerationIsRemoved() {

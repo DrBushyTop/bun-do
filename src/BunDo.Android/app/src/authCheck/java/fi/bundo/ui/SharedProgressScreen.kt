@@ -1,35 +1,33 @@
 package fi.bundo.ui
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.background
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
-import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import org.json.JSONObject
 
 @Composable
 internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: Map<String, JSONObject>, membership: JSONObject?,
@@ -53,7 +51,6 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
         }
         val stats = snapshot.getJSONObject("statistics")
         val zone = ZoneId.of(stats.getString("zoneId"))
-        val dateTime = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
         run {
             var month by rememberSaveable { mutableStateOf(false) }
             ChoiceRow(Modifier.selectableGroup()) {
@@ -63,10 +60,8 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
             Text(pluralStringResource(R.plurals.progress_completed, stats.getInt(if (month) "monthCount" else "weekCount"), stats.getInt(if (month) "monthCount" else "weekCount")),
                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("progress-period-count"))
             val buckets = stats.getJSONArray(if (month) "monthWeeks" else "weekDays")
-            val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT).withLocale(locale)
-            fun date(value: String) = format.format(LocalDate.parse(value))
-            Text(stringResource(R.string.progress_period, date(buckets.getJSONObject(0).getString("start")),
-                date(buckets.getJSONObject(buckets.length() - 1).getString("end"))), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            @Composable fun range(from: String, to: String) = rangeText(LocalDate.parse(from), LocalDate.parse(to))
+            Text(range(buckets.getJSONObject(0).getString("start"), buckets.getJSONObject(buckets.length() - 1).getString("end")), Modifier.testTag("progress-range"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val maximum = (0 until buckets.length()).maxOf { buckets.getJSONObject(it).getInt("count") }.coerceAtLeast(1)
             if (stats.getInt(if (month) "monthCount" else "weekCount") == 0) {
                 Text(stringResource(R.string.progress_empty_period))
@@ -82,8 +77,8 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
                     val start = LocalDate.parse(bucket.getString("start"))
                     val shortLabel = if (month) stringResource(R.string.progress_week_number, start.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR))
                         else start.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, locale)
-                    val spokenLabel = if (month) stringResource(R.string.progress_period, date(bucket.getString("start")), date(bucket.getString("end")))
-                        else start.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale) + " " + date(bucket.getString("start"))
+                    val spokenLabel = if (month) range(bucket.getString("start"), bucket.getString("end"))
+                        else start.dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, locale) + " " + range(bucket.getString("start"), bucket.getString("start"))
                     val description = stringResource(R.string.progress_bucket, spokenLabel, count)
                     Column(Modifier.weight(1f).clearAndSetSemantics { contentDescription = description },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -112,7 +107,7 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
             if (onAdventure != null) SettingsNavigationRow(stringResource(R.string.adventure_open), onAdventure,
                 Modifier.testTag("adventure-open"), icon = ImageVector.vectorResource(R.drawable.adventure_scroll))
             HelpDisclosure(stringResource(R.string.progress_how), Modifier.testTag("progress-details")) {
-                Text(stringResource(R.string.progress_as_of, dateTime.format(Instant.parse(snapshot.getString("asOf")))))
+                Text(stringResource(R.string.progress_as_of, momentText(Instant.parse(snapshot.getString("asOf")), zone)))
                 Text(stringResource(R.string.progress_streak_explanation))
                 Text(stringResource(R.string.progress_counting_explanation, zone.id), style = MaterialTheme.typography.bodyMedium)
             }

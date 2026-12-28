@@ -21,8 +21,8 @@ private val LightColors = lightColorScheme(
     primaryContainer = Color(0xFFBCEBD2), onPrimaryContainer = Color(0xFF082116),
     secondary = Color(0xFF52635A), onSecondary = Color.White,
     secondaryContainer = Color(0xFFD5E8DC), onSecondaryContainer = Color(0xFF102018),
-    tertiary = Color(0xFF3E6374), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFC2E8FC), onTertiaryContainer = Color(0xFF001F2A),
+    tertiary = Color(0xFF52635A), onTertiary = Color.White,
+    tertiaryContainer = Color(0xFFD5E8DC), onTertiaryContainer = Color(0xFF102018),
     background = Color(0xFFF8F9F4), onBackground = Color(0xFF191D19),
     surface = Color(0xFFF8F9F4), onSurface = Color(0xFF191D19),
     surfaceVariant = Color(0xFFECEFE8), onSurfaceVariant = Color(0xFF566056),
@@ -42,8 +42,8 @@ private val DarkColors = darkColorScheme(
     primaryContainer = Color(0xFF28513F), onPrimaryContainer = Color(0xFFD6F8E4),
     secondary = Color(0xFFB7CBC0), onSecondary = Color(0xFF23352C),
     secondaryContainer = Color(0xFF394B41), onSecondaryContainer = Color(0xFFD5E8DC),
-    tertiary = Color(0xFFA6CCDF), onTertiary = Color(0xFF083544),
-    tertiaryContainer = Color(0xFF264B5B), onTertiaryContainer = Color(0xFFC2E8FC),
+    tertiary = Color(0xFFB7CBC0), onTertiary = Color(0xFF23352C),
+    tertiaryContainer = Color(0xFF394B41), onTertiaryContainer = Color(0xFFD5E8DC),
     background = Color(0xFF111511), onBackground = Color(0xFFE0E4DD),
     surface = Color(0xFF111511), onSurface = Color(0xFFE0E4DD),
     surfaceVariant = Color(0xFF232822), onSurfaceVariant = Color(0xFFA9B3A7),
@@ -94,6 +94,10 @@ internal fun darkTheme() = MaterialTheme.colorScheme.surface.luminance() < .5f
 /** The edge of something to press or fill in, a little clearer than the edge of a card. */
 @Composable
 internal fun controlEdge() = if (darkTheme()) Color(0xFF465248) else Color(0xFFC9D1C6)
+
+/** The rabbit is evergreen on paper and paper on dark, as its drawing was made. Green is for things to press. */
+@Composable
+internal fun rabbitInk() = if (darkTheme()) Color(0xFFF8F9F4) else MaterialTheme.colorScheme.primary
 
 internal data class WarnColors(val text: Color, val container: Color)
 

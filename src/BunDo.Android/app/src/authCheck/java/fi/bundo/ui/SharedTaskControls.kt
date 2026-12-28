@@ -4,19 +4,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.nullableString
 import fi.bundo.reminders.DECISION_MOVES
-import org.json.JSONObject
-import java.text.DateFormat
 import java.time.Instant
-import java.util.Date
+import java.time.LocalDate
+import java.time.ZoneId
+import org.json.JSONObject
 
 internal data class SharedTaskAction(val kind: String, val displayed: String,
     val confirmedClaimant: String? = null, val after: String? = null, val before: String? = null, val until: String? = null,
@@ -59,14 +57,13 @@ internal fun memberName(membership: JSONObject?, id: String?): String {
 /** Who finished or dropped a task, and when. */
 @Composable
 internal fun SharedClosedSummary(task: JSONObject, membership: JSONObject?, short: Boolean = false) {
-    if (!task.isNull("deletion")) { Badge(stringResource(R.string.task_deleted)); return }
+    // The list of deleted tasks has said it once for all of them.
+    if (!task.isNull("deletion")) { if (!short) Badge(stringResource(R.string.task_deleted)); return }
     val lifecycle = task.optString("lifecycle", "OPEN")
     if (lifecycle == "OPEN") return
     val actor = memberName(membership, task.nullableString("lifecycleActorId"))
     val instant = task.nullableString("lifecycleAt")?.let { runCatching { Instant.parse(it) }.getOrNull() }
-    val locale = LocalConfiguration.current.locales[0]
-    val time = instant?.let { if (short) DateFormat.getDateInstance(DateFormat.SHORT, locale).format(Date.from(it))
-        else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT, locale).format(Date.from(it)) }
+    val time = instant?.let { if (short) dateText(it.atZone(ZoneId.systemDefault()).toLocalDate(), LocalDate.now()) else momentText(it) }
     if (short) Text(time ?: actor, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     else Text(listOfNotNull(stringResource(if (lifecycle == "COMPLETED") R.string.task_completed_by else R.string.task_cancelled_by, actor), time)
         .joinToString(" · "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -119,7 +116,6 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
             if (!deleted && snoozed) SharedSnoozeUntil(task, membership)
             if (!deleted && open && !isChecklist && claimant == null && !snoozed && (membership?.optJSONArray("members")?.length() ?: 0) > 1)
                 OutlinedButton(enabled = canAct, modifier = Modifier.testTag("task-claim"), onClick = { act("ClaimTask") }) {
-                    Icon(painterResource(R.drawable.ic_hand), null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.task_claim))
                 }
             if (!deleted && open && moves >= DECISION_MOVES) MovedOften(canAct, onSplit.takeIf { parentId == null && !isChecklist }) { act("CancelTask") }
@@ -170,14 +166,10 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
         else -> Unit
     }
     confirmation?.let { action ->
-        AlertDialog(onDismissRequest = { confirmation = null },
-            title = { Text(stringResource(R.string.task_complete)) },
-            text = { Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant))) },
-            confirmButton = { TextButton(enabled = canAct, modifier = Modifier.testTag("task-confirm-complete"), onClick = {
-                confirmation = null
-                onAction(action)
-            }) { Text(stringResource(R.string.task_complete)) } },
-            dismissButton = { TextButton(onClick = { confirmation = null }) { Text(stringResource(R.string.back)) } })
+        BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_done), enabled = canAct,
+            actionTag = "task-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
+            Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
+        }
     }
 }
 
@@ -203,13 +195,12 @@ internal fun SharedTaskHistory(task: JSONObject, membership: JSONObject?, progre
         progress?.let { JSONObject(it).getJSONArray("activity") }?.let { all -> (0 until all.length()).map(all::getJSONObject) }.orEmpty()
             .filter { it.optString("taskId") == id && it.optString("action") != "CreateTask" }.take(6)
     }
-    val locale = LocalConfiguration.current.locales[0]
     if (events.isEmpty() && task.isNull("creation") && task.isNull("lastChange")) return
     DetailSection(R.string.task_history) {
         Column(Modifier.testTag("task-history"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             events.forEach { event ->
                 val actor = event.nullableString("actorId")?.let { memberName(membership, it) } ?: stringResource(R.string.app_name)
-                val at = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT, locale).format(Date.from(Instant.parse(event.getString("acceptedAt"))))
+                val at = momentText(Instant.parse(event.getString("acceptedAt")))
                 Text(stringResource(activityLabel(event.getString("action")), actor) + " · " + at, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

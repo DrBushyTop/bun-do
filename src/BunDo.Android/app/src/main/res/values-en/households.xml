@@ -36,9 +36,6 @@
     <string name="household_delete_warning">Delete the family list for everyone? Everyone loses access immediately. Unsynced work on other devices may be lost. Export anything you need before continuing. It can be recovered for 30 days.</string>
     <string name="household_deleted">This family list was deleted. Access is closed. It can be recovered for 30 days.</string>
     <string name="household_leave_warning">Leave the family list? You will lose access to shared tasks. Save any unsent text you need before continuing.</string>
-    <string name="household_confirm">Are you sure?</string>
-    <string name="household_continue">Continue</string>
-    <string name="household_cancel">Cancel</string>
     <string name="household_invalid_link">That invitation link is not valid. Ask for a new link.</string>
     <string name="household_invitation_unavailable">This invitation is no longer available for this account. Ask the owner for a new one.</string>
     <string name="household_code_mismatch">The codes do not match. Check with the person you invited.</string>

@@ -36,9 +36,6 @@
     <string name="household_delete_warning">Poistetaanko perheen lista kaikilta? Kaikkien pääsy katkeaa heti. Muiden laitteiden lähettämättömät muutokset voivat kadota. Vie tarvitsemasi tiedot talteen ennen jatkamista. Listan palautusaika on 30 päivää.</string>
     <string name="household_deleted">Perheen lista on poistettu, eikä siihen ole enää pääsyä. Palautusaika on 30 päivää.</string>
     <string name="household_leave_warning">Poistutaanko perheen listalta? Menetät pääsyn yhteisiin tehtäviin. Tallenna tarvitsemasi lähettämättömät tekstit ennen jatkamista.</string>
-    <string name="household_confirm">Oletko varma?</string>
-    <string name="household_continue">Jatka</string>
-    <string name="household_cancel">Peru</string>
     <string name="household_invalid_link">Kutsulinkki ei kelpaa. Pyydä uusi linkki.</string>
     <string name="household_invitation_unavailable">Kutsu ei ole enää käytettävissä tällä tilillä. Pyydä omistajalta uusi kutsu.</string>
     <string name="household_code_mismatch">Koodit eivät täsmää. Tarkista koodi kutsutulta.</string>

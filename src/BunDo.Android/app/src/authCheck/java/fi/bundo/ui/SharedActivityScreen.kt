@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
@@ -15,20 +14,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.nullableString
-import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import org.json.JSONObject
 
 @Composable
 internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObject>, membership: JSONObject?,
     onRefresh: () -> Unit, onOpen: (String) -> Unit, refreshing: Boolean = false, failed: Boolean = false, allowed: Boolean = true) {
     val snapshot = remember(progress) { progress?.let(::JSONObject) }
-    val locale = LocalConfiguration.current.locales[0]
-    val zone = snapshot?.getJSONObject("statistics")?.getString("zoneId")?.let(ZoneId::of)
-    val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
-    val fullDate = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(locale).withZone(zone)
+    val zone = snapshot?.getJSONObject("statistics")?.getString("zoneId")?.let(ZoneId::of) ?: ZoneId.systemDefault()
     val events = snapshot?.getJSONArray("activity")
     val refreshLabel = stringResource(R.string.refresh_activity)
     RefreshPage(refreshLabel, refreshing, allowed, onRefresh, Modifier.testTag("activity-page")) {
@@ -39,14 +33,14 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
                 RefreshHeading(stringResource(R.string.progress_activity), refreshLabel, allowed && !refreshing, onRefresh)
                 // How old the list is matters only when it could not be refreshed.
                 if (failed) ConnectionNote(listOfNotNull(stringResource(R.string.journey_failed), snapshot?.let {
-                    stringResource(R.string.progress_as_of, fullDate.format(Instant.parse(it.getString("asOf")))) }).joinToString(" "))
+                    stringResource(R.string.progress_as_of, momentText(Instant.parse(it.getString("asOf")), zone)) }).joinToString(" "))
             }
         }
         if (snapshot == null) {
             item { Text(stringResource(R.string.progress_unavailable), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
         } else {
             if (events!!.length() == 0) item {
-                Text(stringResource(R.string.progress_activity_empty), Modifier.padding(horizontal = 16.dp, vertical = 12.dp))
+                EmptyState(stringResource(R.string.progress_activity_none), hint = stringResource(R.string.progress_activity_empty))
             }
             for (index in 0 until events.length()) {
                 val event = events.getJSONObject(index)
@@ -62,7 +56,7 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
                     val actor = event.nullableString("actorId")?.let { memberName(membership, it) }
                         ?: stringResource(R.string.app_name)
                     ActivityEventRow(event.getString("action"), actor, tasks[taskId]?.optString("title"),
-                        time.format(acceptedAt), taskId, { onOpen(taskId) })
+                        timeText(acceptedAt.atZone(zone).toLocalTime()), taskId, { onOpen(taskId) })
                 }
             }
         }

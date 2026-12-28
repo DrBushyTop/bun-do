@@ -4,11 +4,11 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -89,9 +89,11 @@ internal fun WelcomeScreen(
                 val art = when {
                     progress.step == WelcomeStep.START -> R.drawable.welcome_notebook
                     progress.step == WelcomeStep.HOME && home?.active == true -> R.drawable.welcome_together
+                    // A form needs the room above the keyboard, and the page before it already showed this picture.
+                    !needsSignIn && progress.step in listOf(WelcomeStep.CREATE, WelcomeStep.JOIN) -> null
                     else -> R.drawable.welcome_gate
                 }
-                if (LocalDensity.current.fontScale < 1.8f) Image(
+                if (art != null && LocalDensity.current.fontScale < 1.8f) Image(
                     painterResource(art), contentDescription = null, contentScale = ContentScale.Fit,
                     modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).height(200.dp),
                 )

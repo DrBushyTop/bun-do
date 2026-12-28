@@ -6,7 +6,7 @@
     <string name="task_why_question">Mitä tapahtuu, jos tämä odottaa?</string>
     <string name="task_why_hint">Näet tämän muistutuksessa.</string>
     <string name="task_next">Seuraava askel</string>
-    <string name="task_next_hint">Ensimmäinen asia, jonka voi aloittaa heti</string>
+    <string name="task_next_hint">Esim. soita huoltoon</string>
     <string name="task_links">Linkit</string>
     <string name="task_links_hint">Tiketit, pull requestit tai sivut, yksi linkki riville</string>
     <string name="task_add_why">Lisää, miksi tällä on väliä</string>
@@ -26,18 +26,19 @@
         <item quantity="one">Siirretty %1$d kerran</item>
         <item quantity="other">Siirretty %1$d krt</item>
     </plurals>
-    <string name="decide_title">Mitä nyt?</string>
+    <string name="decide_title">Onko tämä vielä tarpeen?</string>
     <plurals name="due_late">
         <item quantity="one">%1$d päivän myöhässä</item>
         <item quantity="other">%1$d päivää myöhässä</item>
     </plurals>
     <string name="due_yesterday">Eilen</string>
-    <string name="quick_keep">Pidä nimessä</string>
+    <string name="quick_keep">Pidä tekstinä</string>
     <string name="when_due">Määräpäivä</string>
-    <string name="when_hide">Näytä uudelleen</string>
-    <string name="when_hide_hint">Määräpäivä ei muutu. Palaa listalle valittuna päivänä klo 9.</string>
+    <string name="when_hide">Piilota ja näytä uudelleen</string>
+    <string name="when_hide_hint">Määräpäivä ei muutu. Palaa aamulla klo %1$s.</string>
+    <string name="when_hide_hint_sunday">Määräpäivä ei muutu. Palaa aamulla klo %1$s.</string>
     <string name="when_hour">1 h päästä</string>
-    <string name="when_clear">Ei päivää</string>
+    <string name="when_clear">Poista päivä</string>
     <string name="when_time">Kellonaika</string>
     <string name="when_week">Ensi viikko</string>
     <string name="when_choose">Valitse päivä</string>
@@ -59,4 +60,14 @@
     <string name="account_recovery_check">Osaa tallennetuista töistä ei voitu avata. Tarkista Tallennetut työt ja palautus.</string>
     <string name="when_repeat_text">Tulevien tehtävien teksti</string>
     <string name="account_recovery_failed">Osaa tallennetuista töistä ei voitu avata.</string>
+    <string name="close">Sulje</string>
+    <string name="delete">Poista</string>
+    <string name="repeat_failed">Toistoa ei voitu tallentaa. Valintasi on yhä tässä. Tarkista yhteys ja yritä uudelleen.</string>
+    <string name="voice_failed_kept">Äänite on tallessa puheen asetuksissa.</string>
+    <string name="voice_record_again">Äänitä uudelleen</string>
+    <string name="shared_mine">Oma muutoksesi</string>
+    <string name="shared_theirs">Yhteinen versio</string>
+    <string name="shared_replace">Korvaa</string>
+    <string name="adventure_preview_unavailable">Tehtävän tietoja ei ole saatavilla.</string>
+    <string name="progress_activity_none">Ei vielä tapahtumia</string>
 </resources>

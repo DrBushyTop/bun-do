@@ -144,15 +144,17 @@ Icons are Lucide outlines, 16 to 20 dp, and no other family. Buttons are 40 dp h
 
 A view has one filled button and offers no action twice. Alternatives that belong together share one line and its whole width (`ChoiceRow`). The chosen one has a tonal fill and a 2 dp border in the primary colour. When large text does not fit, they continue in even columns, never with one left alone. Two actions side by side (`ActionPair`) are equal halves, or stack at full width.
 
-`ui/Kit.kt` holds the shared parts: page header, buttons, fields, menus, choices, badge, section heading, next-step line, connection note and link chip. Use these before Material's own; several take over Material's name on purpose. A field has its label above it. Every page below the list has the way back and its name on one line. Every heading inside a page is a `SectionLabel`.
+A dialog (`BunDialog`) names what it does in its title and on its button, with Cancel at the left. An action that loses something is red there and where it was opened. A wait or a failure stays above the buttons while the rest scrolls. Menus use `MenuAction` for actions and `MenuChoice` for a choice, with a check mark on the current one. A page that does not fit in a dialog is a page.
+
+`ui/Kit.kt` holds the shared parts: page header, buttons, fields, dialogs, menus, choices, empty states, badge, section heading, next-step line, connection note and link chip. Use these before Material's own; several take over Material's name on purpose. A field has its label above it. Every page below the list has the way back and its name on one line. Every heading inside a page is a `SectionLabel`.
 
 ## Tasks
 
-- **List.** Grouped by Today, Next 7 days, No date and Later. Late, urgent and waiting reminders count as Today. The first task is a card with why, next step and actions; the others are flat rows with the next step below the title and the date at the right. A late task says how late it is, not also the date. Only late and repeatedly moved tasks are amber; Urgent is a quiet badge.
-- **Capture.** One line at the bottom, with voice beside it. A date typed in the title ("tomorrow 10", "huomenna klo 10") becomes the due date, is shown under the title and as the chosen due date, and can be put back into the title. There is one Save. Steps are added on the task's own page.
+- **List.** Grouped by Today, Next 7 days, No date and Later. Late, urgent and waiting reminders count as Today. The first task is a card with why, next step and actions; the others are flat rows with the next step below the title and the date at the right. A late task says how late it is, not also the date. Only late and repeatedly moved tasks are amber; Urgent is a quiet badge. A closed late row also says how often it was moved.
+- **Capture.** One line at the bottom, with voice beside it. A date typed in the title ("tomorrow 10", "huomenna klo 10") becomes the due date, is shown under the title and as the chosen due date, and can be kept as text instead. Only that date is then left alone; another one is read again. The header says who will see the task. There is one Save. Steps are added on the task's own page.
 - **Task.** Title, date and claim, why, next step, linked work, steps. Move and Done stay at the bottom. Edit is in the header, everything else in the menu, with what ends the task last and Delete in red. Who took it is shown as initials and a name.
-- **When.** One sheet for due date, urgency, hiding until later and repeats. A choice takes effect at once. Only a repeat has Save, and the rest of the sheet waits while one is being edited.
-- **Moved again.** A task shows how often it was put off from the second time. From the third, it asks what to do: break it into steps, or drop it. Another day is still one tap away under Move. The count is kept on the phone and is not shared.
+- **When.** One sheet for due date, urgency, hiding until later and repeats. A choice takes effect at once and closes the sheet, except the first day given to a task: the sheet then stays open for a time. Tomorrow and next week mean 9 in the morning when hiding. Only a repeat has Save, and the rest of the sheet waits while one is being edited.
+- **Moved again.** A task shows how often it was put off from the second time. From the third, it asks whether it is still needed: break it into steps, or say that it is not. Another day is still one tap away under Move. The count is kept on the phone and is not shared.
 - **Reminders.** One notification per task, with why and next step. It stays until the task is handled or the reminder is swiped away, also over a restart of the phone. Finishing one never hides another.
 
 Why, next step and links are kept in the ordinary description, so older clients and other tools can read them: free text is why, a last line starting with `→ ` is the next step, and lines that are only a URL are links. See `data/TaskBrief.kt`.
@@ -161,15 +163,17 @@ Why, next step and links are kept in the ordinary description, so older clients 
 
 Settings, account and Together use full-width rows with an optional icon, the current value below the label and a chevron. One row is one target. Lists, Together and Activity show cached content while they refresh. Adventure and Bun's journey live in Together and keep their artwork; its provenance is in `assets/illustrations/ARTWORK.md`.
 
-Voice records as soon as it opens: a ring that follows the voice, the time used of two minutes, and Cancel beside Stop and review. The review shows the same fields as a task, already filled in, and nothing is saved until Save. A revision by AI is shown as Current and Proposed before it is accepted, and never drops a date the user chose. Saved recordings are opt-in.
+Voice records as soon as it opens: a ring that follows the voice, the time used of two minutes, and Cancel beside Stop and review. "Discard and type" deletes the recording even when recordings are kept. The review shows the same fields as a task, already filled in, and who will see it. Nothing is saved until Save. A revision by AI is shown as Current and Proposed before it is accepted, and never drops a date the user chose. Saved recordings are opt-in.
 
 ## Behaviour and quality
 
+- The language is plain, short and easy to understand: no jargon, no repetition, no filler or slogans. A sentence that can go, goes.
 - Finnish and English say the same thing. Finnish is the default. One word per thing: list (lista), family (perhe), hidden (piilotettu), move (siirrä).
 - A lost connection is a quiet note with what is still shown, not an error in red. Red text is for something that was refused or lost.
+- Times follow the language and the phone's 12 or 24 hour setting (`timeText`), and never show a raw ISO value.
 - Text grows and wraps. Check font scale 1.0, 1.5 and 2.0.
 - Targets are 48 dp. Colour never carries a state alone.
 - State changes take about 200 ms. Reduced motion and the app's own switch turn optional motion off.
-- Say something only when the user can act on it. Undo is offered for finishing, hiding and deleting.
+- Say something only when the user can act on it. Undo is offered for finishing and hiding. A deleted task stays open with Restore.
 - Reorder works by handle, by move buttons and by keyboard.
 - Reading columns stop at 720 dp, forms at 640 dp. From 840 dp a task can sit beside the list.

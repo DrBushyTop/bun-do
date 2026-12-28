@@ -1,6 +1,6 @@
 <resources>
     <string name="family_account">Perhe ja tili</string>
-    <string name="family_members_invites">Perheenjäsenet ja kutsut</string>
+    <string name="family_members_invites">Jäsenet ja kutsut</string>
     <string name="about_family_tasks">Tietoa yhteisistä tehtävistä</string>
     <string name="continue_action">Jatka</string>
     <string name="details_expanded">Laajennettu</string>
@@ -13,7 +13,6 @@
     <string name="account_switch">Vaihda tiliä</string>
     <string name="account_switch_warning">Tallennetut työt jäävät tämän tilin suojaan. Saat ne käyttöön kirjautumalla samalle tilille. Tallenna ensin palautustiedosto, jos tarvitset erillisen kopion.</string>
     <string name="account_sign_out_warning">Tallennetut työt jäävät laitteelle tämän tilin suojaan. Jatka kirjautumalla samalle tilille. Tallenna ensin palautustiedosto, jos tarvitset erillisen kopion.</string>
-    <string name="account_remove_device_data">Poista tiedot tältä laitteelta</string>
     <string name="account_delete_warning">Poistaa tältä laitteelta pysyvästi tilin paikalliset tehtävät, luonnokset ja äänitykset, myös vielä synkronoimattomat työt. Jo synkronoidut yhteiset tehtävät jäävät perheelle. Tallenna palautustiedosto ennen poistoa, jos tarvitset paikalliset kopiot. Poistoa ei voi kumota.</string>
     <string name="account_registration_warning">Yhdistää laitteen uudelleen. Tallennetun tekstin voi palauttaa. Vanhoja toimintoja ei lähetetä perheelle automaattisesti.</string>
     <string name="account_revoke_title">Katkaise vanhan laitteen yhteys</string>

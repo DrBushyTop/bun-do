@@ -6,7 +6,7 @@
     <string name="task_why_question">What goes wrong if this waits?</string>
     <string name="task_why_hint">You will see this in the reminder.</string>
     <string name="task_next">Next step</string>
-    <string name="task_next_hint">The first thing to do, small enough to start now</string>
+    <string name="task_next_hint">E.g. call the shop</string>
     <string name="task_links">Linked work</string>
     <string name="task_links_hint">Tickets, pull requests or pages, one link per line</string>
     <string name="task_add_why">Add why this matters</string>
@@ -26,18 +26,19 @@
         <item quantity="one">Moved %1$d time</item>
         <item quantity="other">Moved %1$d times</item>
     </plurals>
-    <string name="decide_title">What now?</string>
+    <string name="decide_title">Is this still needed?</string>
     <plurals name="due_late">
         <item quantity="one">%1$d day late</item>
         <item quantity="other">%1$d days late</item>
     </plurals>
     <string name="due_yesterday">Yesterday</string>
-    <string name="quick_keep">Keep in title</string>
+    <string name="quick_keep">Keep as text</string>
     <string name="when_due">Due date</string>
-    <string name="when_hide">Hide until</string>
-    <string name="when_hide_hint">Keeps the due date. Returns at 9:00 on the chosen day.</string>
+    <string name="when_hide">Hide and show again</string>
+    <string name="when_hide_hint">The due date stays the same. Tomorrow and next week mean %1$s.</string>
+    <string name="when_hide_hint_sunday">The due date stays the same. Tomorrow means %1$s.</string>
     <string name="when_hour">In 1 hour</string>
-    <string name="when_clear">No date</string>
+    <string name="when_clear">Clear date</string>
     <string name="when_time">Time</string>
     <string name="when_week">Next week</string>
     <string name="when_choose">Choose a day</string>
@@ -57,6 +58,16 @@
     <string name="voice_discard_type">Discard and type</string>
     <string name="lists_no_items">No items yet</string>
     <string name="account_recovery_check">Some saved work couldn’t be opened. Check Saved work and recovery.</string>
-    <string name="when_repeat_text">What future tasks say</string>
+    <string name="when_repeat_text">Text for future tasks</string>
     <string name="account_recovery_failed">Some saved work couldn’t be opened.</string>
+    <string name="close">Close</string>
+    <string name="delete">Delete</string>
+    <string name="repeat_failed">Couldn’t save the repeat. Your choice is still here. Check your connection and try again.</string>
+    <string name="voice_failed_kept">The recording is kept in the voice settings.</string>
+    <string name="voice_record_again">Record again</string>
+    <string name="shared_mine">Your edit</string>
+    <string name="shared_theirs">Shared version</string>
+    <string name="shared_replace">Replace</string>
+    <string name="adventure_preview_unavailable">Task details unavailable.</string>
+    <string name="progress_activity_none">Nothing yet</string>
 </resources>

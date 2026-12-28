@@ -10,11 +10,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
@@ -23,6 +21,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -39,7 +39,7 @@ import fi.bundo.speech.VoiceController
 fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () -> Unit,
     onSaved: (String) -> Unit, target: VoiceTarget? = null, autoStart: Boolean = false,
     onSettings: (() -> Unit)? = null, onUseDraft: ((VoiceDraft) -> Unit)? = null,
-    useDraftLabel: String? = null) {
+    useDraftLabel: String? = null, place: String? = null, private: Boolean = false) {
     val state by controller.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current
@@ -100,10 +100,12 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
         val reviewId = state.reviewId
         if (state.phase == "IDLE" && review != null && reviewId != null && (onUseDraft == null || state.reviewTarget == target)) {
             VoiceReview(reviewId, review, controller, allowItems = state.reviewTarget != null,
-                useDraft = onUseDraft != null, useDraftLabel = useDraftLabel, onClose = { controller.closeReview(); onDismiss() }, onRecord = reviseByVoice)
+                useDraft = onUseDraft != null, useDraftLabel = useDraftLabel, place = place?.takeIf { state.reviewTarget == target }, private = private,
+                onClose = { controller.closeReview(); onDismiss() }, onRecord = reviseByVoice)
         } else Column(Modifier.widthIn(max = 640.dp).fillMaxSize().semantics { testTagsAsResourceId = true }) {
             VoiceHeader(stringResource(if (target?.taskId != null) R.string.split_dictate else if (state.reviewId != null) R.string.voice_review else R.string.voice_capture),
-                { controller.interruptRecording(); controller.closeReview(); onDismiss() })
+                // While recording, Cancel below is the only way out, so that it is clear what happens to the recording.
+                if (state.phase == "RECORDING") null else ({ controller.interruptRecording(); controller.closeReview(); onDismiss() }))
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 24.dp),
                 Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 when (state.phase) {
@@ -116,8 +118,10 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     }
                     "IDLE" -> {
                         if (state.message.isNotEmpty() && state.message !in setOf("SAVED", "INSTALLED", "EXPORTED")) {
-                            Text(stringResource(voiceMessageResource(state.message)), style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+                            ConnectionNote(listOfNotNull(stringResource(voiceMessageResource(state.message)),
+                                stringResource(R.string.voice_failed_kept).takeIf { state.keepAudio && state.message in setOf("ONLINE_FAILED", "FAILED") }).joinToString(" "),
+                                Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                                if (state.message in setOf("ONLINE_FAILED", "FAILED")) R.drawable.ic_refresh_cw else R.drawable.ic_mic)
                         }
                         if (savedElsewhere || state.reviewId != null && onUseDraft != null && state.reviewTarget != target) Text(stringResource(R.string.voice_saved_elsewhere))
                     }
@@ -138,12 +142,13 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                         Text(stringResource(if (state.phase == "ANALYZING") R.string.voice_use_transcript else R.string.voice_cancel))
                     }
                     "IDLE" -> if (state.reviewId == null) {
-                        Button(onClick = record, modifier = wide.testTag("record")) { Text(stringResource(R.string.voice_record)) }
+                        Button(onClick = record, modifier = wide.testTag("record")) { Text(stringResource(if (state.message.isEmpty() || state.message in setOf("SAVED", "INSTALLED", "EXPORTED", "PERMISSION", "OFFLINE_MODEL_REQUIRED"))
+                            R.string.voice_record else R.string.voice_record_again)) }
                         if (onSettings != null) TextButton(onClick = onSettings, modifier = wide.testTag("voice-settings-link")) { Text(stringResource(R.string.voice_settings)) }
                     }
                 }
                 // Typing instead throws away what has been said, so the button says so.
-                if (state.reviewId == null) TextButton(onClick = { controller.cancel(); onType() }, modifier = wide.testTag("voice-type")) {
+                if (state.reviewId == null) TextButton(onClick = { controller.discard(); onType() }, modifier = wide.testTag("voice-type")) {
                     Text(stringResource(if (state.phase == "IDLE") R.string.type_task else R.string.voice_discard_type))
                 }
             }
@@ -155,10 +160,10 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
 }
 
 @Composable
-private fun VoiceHeader(title: String, onClose: () -> Unit, actions: @Composable () -> Unit = {}) =
-    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconAction(R.drawable.ic_x, stringResource(R.string.back), onClose)
-        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+private fun VoiceHeader(title: String, onClose: (() -> Unit)?, actions: @Composable () -> Unit = {}) =
+    Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp).heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (onClose != null) IconAction(R.drawable.ic_x, stringResource(R.string.close), onClose)
+        Text(title, Modifier.weight(1f).padding(start = if (onClose == null) 12.dp else 0.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         actions()
     }
 
@@ -177,7 +182,7 @@ private fun SoundLevel(level: Float) {
 
 @Composable
 private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceController, allowItems: Boolean,
-    useDraft: Boolean = false, useDraftLabel: String? = null, onClose: () -> Unit, onRecord: () -> Unit) {
+    useDraft: Boolean = false, useDraftLabel: String? = null, place: String? = null, private: Boolean = false, onClose: () -> Unit, onRecord: () -> Unit) {
     val state by controller.state.collectAsStateWithLifecycle()
     var menu by remember { mutableStateOf(false) }
     var panel by rememberSaveable(id) { mutableStateOf("") }
@@ -209,6 +214,10 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll).testTag("voice-review-content"), horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     if (state.message.isNotEmpty()) Text(stringResource(voiceMessageResource(state.message)), color = MaterialTheme.colorScheme.error)
+                    if (place != null && proposal == null) Row(Modifier.testTag("voice-review-place"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(painterResource(if (private) R.drawable.ic_lock else R.drawable.ic_users), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(place, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                    }
                     if (proposal == null) {
                         OutlinedTextField(draft.title, { controller.editReview(id, draft.copy(title = it)) }, label = { Text(stringResource(R.string.task_title)) },
                             textStyle = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().testTag("voice-review-title"))
@@ -225,7 +234,7 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                             DayChips(date, today, true) { day ->
                                 controller.editReview(id, draft.copy(dueDate = listOf(day.toString(), time).filter(String::isNotEmpty).joinToString("T")))
                             }
-                            if (date != null && time.isNotEmpty()) Badge(zoned(time, state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
+                            if (date != null && time.isNotEmpty()) Badge(zoned(timeText(java.time.LocalTime.parse(time)), state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
                         }
                         if (allowItems) OutlinedTextField(draft.items.joinToString("\n"), { controller.editReview(id, draft.copy(items = it.lines())) },
                             label = { Text(stringResource(R.string.voice_review_items)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-items"))
@@ -265,35 +274,32 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
         }
         }
     }
-    if (panel.isNotEmpty()) AlertDialog(onDismissRequest = { panel = "" },
-        title = { Text(stringResource(when (panel) { "original" -> R.string.voice_original; "discard" -> R.string.voice_discard_draft; else -> R.string.voice_revision_question })) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                when (panel) {
-                    "original" -> Text(draft.transcript)
-                    "discard" -> Text(stringResource(R.string.voice_discard_confirm))
-                    else -> {
-                        Text(stringResource(R.string.voice_revision_hint))
-                        OutlinedTextField(instruction, { if (fi.bundo.data.InboxLimits.length(it) <= fi.bundo.data.InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },
-                            label = { Text(stringResource(R.string.voice_revision_instruction)) }, modifier = Modifier.testTag("voice-revision-instruction"))
-                        OutlinedButton(onClick = { panel = ""; onRecord() }, modifier = Modifier.fillMaxWidth().testTag("voice-revision-record")) {
-                            Text(stringResource(R.string.voice_record))
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { TextButton(onClick = {
+    if (panel.isNotEmpty()) BunDialog(stringResource(when (panel) { "original" -> R.string.voice_original; "discard" -> R.string.voice_discard_draft; else -> R.string.voice_revision_question }),
+        { panel = "" }, action = when (panel) { "discard" -> stringResource(R.string.delete); "revise" -> stringResource(R.string.voice_revision_preview); else -> null },
+        onAction = {
             when (panel) { "discard" -> controller.delete(id); "revise" -> controller.reviseReview(id, instruction) }
             panel = ""
         }, enabled = panel != "revise" || instruction.isNotBlank() && fi.bundo.data.InboxLimits.length(instruction) <= fi.bundo.data.InboxLimits.DESCRIPTION,
-            modifier = Modifier.testTag("voice-panel-confirm")) { Text(stringResource(if (panel == "revise") R.string.voice_revision_preview else if (panel == "discard") R.string.voice_discard_draft else R.string.back)) } },
-        dismissButton = { if (panel == "discard" || panel == "revise") TextButton(onClick = { panel = "" }) { Text(stringResource(R.string.voice_cancel)) } })
+        danger = panel == "discard", actionTag = "voice-panel-confirm", closeTag = "voice-panel-close") {
+        when (panel) {
+            "original" -> Text(draft.transcript)
+            "discard" -> Text(stringResource(R.string.voice_discard_confirm))
+            else -> {
+                Text(stringResource(R.string.voice_revision_hint))
+                OutlinedTextField(instruction, { if (fi.bundo.data.InboxLimits.length(it) <= fi.bundo.data.InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },
+                    label = { Text(stringResource(R.string.voice_revision_instruction)) }, modifier = Modifier.testTag("voice-revision-instruction"))
+                OutlinedButton(onClick = { panel = ""; onRecord() }, modifier = Modifier.fillMaxWidth().testTag("voice-revision-record")) {
+                    Text(stringResource(R.string.voice_record))
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun dayText(due: String, today: java.time.LocalDate) = if (due.isEmpty()) "" else
-    listOf(dateText(java.time.LocalDate.parse(due.substringBefore('T')), today), due.substringAfter('T', "")).filter(String::isNotEmpty).joinToString(" ")
+    listOfNotNull(dateText(java.time.LocalDate.parse(due.substringBefore('T')), today),
+        due.substringAfter('T', "").ifEmpty { null }?.let { timeText(java.time.LocalTime.parse(it)) }).joinToString(" ")
 
 @Composable
 private fun RevisionChange(label: String, before: String, after: String) {

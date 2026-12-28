@@ -7,21 +7,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.*
+import java.util.UUID
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.UUID
 
 @Composable
 internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWorkspace?, tasks: Map<String, JSONObject>,
@@ -111,24 +109,25 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
     }
     if (starters) {
         BackHandler { starters = false }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("list-types")) {
-            Text(stringResource(R.string.lists_choose_type), style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier.padding(bottom = 8.dp).semantics { heading() })
+        Column(Modifier.fillMaxSize()) {
+        PageHeader(stringResource(R.string.lists_choose_type), { starters = false })
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp).testTag("list-types")) {
             val names = listOf(R.string.lists_groceries, R.string.lists_cottage, R.string.lists_cleaning, R.string.lists_hosting, R.string.lists_seasonal, R.string.lists_blank)
             val contents = listOf(R.string.lists_groceries_items, R.string.lists_cottage_items, R.string.lists_cleaning_items, R.string.lists_hosting_items, R.string.lists_seasonal_items, R.string.lists_blank_items)
             val descriptions = listOf(R.string.lists_groceries_hint, R.string.lists_cottage_hint, R.string.lists_cleaning_hint,
                 R.string.lists_hosting_hint, R.string.lists_seasonal_hint, R.string.lists_blank_hint)
+            val icons = listOf(R.drawable.ic_shopping_cart, R.drawable.ic_tree_pine, R.drawable.ic_spray_can, R.drawable.ic_utensils, R.drawable.ic_leaf, R.drawable.ic_plus)
             names.forEachIndexed { index, name ->
                 val title = stringResource(name)
                 val items = stringResource(contents[index]).split("\n").filter { it.isNotBlank() }.map { HouseholdListItem(it) }
                 SettingsNavigationRow(title, { prepare(SavedHouseholdList(UUID.randomUUID().toString(), if (index == 5) "" else title, null, items), "start", index == 0) },
                     Modifier.testTag("list-type-$index"), value = stringResource(descriptions[index]), leading = {
                         Box(Modifier.testTag("list-type-icon-$index")) {
-                            TaskCue(if (index == 0 || index == 3) "shop" else "storage",
-                                when (index) { 3 -> lineIcon(R.drawable.ic_user); 5 -> lineIcon(R.drawable.ic_plus); else -> null })
+                            TaskCue(icons[index])
                         }
-                    })
+                    }, arrow = false)
             }
+        }
         }
         return
     }
@@ -167,12 +166,13 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                     Icon(lineIcon(R.drawable.ic_chevron_down), null, Modifier.padding(start = 4.dp).size(16.dp))
                 }
                 DropdownMenu(views, { views = false }) {
-                    DropdownMenuItem(text = { Text(stringResource(R.string.queue_active)) }, modifier = Modifier.testTag("lists-active"), onClick = { showCompleted = false; views = false })
-                    DropdownMenuItem(text = { Text(stringResource(R.string.lists_completed)) }, modifier = Modifier.testTag("lists-completed"), onClick = { showCompleted = true; views = false })
+                    MenuChoice(stringResource(R.string.queue_active), !showCompleted, "lists-active") { showCompleted = false; views = false }
+                    MenuChoice(stringResource(R.string.lists_completed), showCompleted, "lists-completed") { showCompleted = true; views = false }
                 }
             }
         }
-        if (roots.isEmpty()) Text(stringResource(if (showCompleted) R.string.lists_completed_empty else R.string.lists_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (roots.isEmpty() && showCompleted) EmptyState(stringResource(R.string.lists_completed_empty))
+        else if (roots.isEmpty()) Text(stringResource(R.string.lists_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
         Column { roots.forEach { root ->
             var menu by remember(root.getString("id")) { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -182,16 +182,17 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                 SettingsNavigationRow(root.getString("title"), { onOpen(root.getString("id")) }, Modifier.weight(1f),
                     value = listOfNotNull(progress, stringResource(R.string.lists_standing).takeIf { root.optString("listKind") == "STANDING" },
                         stringResource(R.string.lists_pinned).takeIf { root.optBoolean("listPinned") }).joinToString(" · ").ifEmpty { null },
-                    icon = if (root.optBoolean("listPinned")) lineIcon(R.drawable.ic_star) else null)
+                    icon = if (root.optBoolean("listPinned")) lineIcon(R.drawable.ic_star) else null, arrow = false)
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, root.getString("title"))) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(if (root.optBoolean("listPinned")) R.string.lists_unpin else R.string.lists_pin)) }, enabled = enabled,
-                            onClick = { menu = false; onAction(SharedTaskAction("SetListPinned", root.toString())) })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.lists_copy)) }, enabled = enabled && currentPreview == null,
-                            onClick = { menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "start") })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.lists_save)) }, enabled = enabled && !pending && currentPreview == null,
-                            onClick = { menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "save") })
+                        val pinned = root.optBoolean("listPinned")
+                        MenuAction(if (pinned) R.string.lists_unpin else R.string.lists_pin, if (pinned) R.drawable.ic_star_off else R.drawable.ic_star, "list-pin", enabled) {
+                            menu = false; onAction(SharedTaskAction("SetListPinned", root.toString())) }
+                        MenuAction(R.string.lists_copy, R.drawable.ic_copy, "list-copy", enabled && currentPreview == null) {
+                            menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "start") }
+                        MenuAction(R.string.lists_save, R.drawable.ic_bookmark, "list-save", enabled && !pending && currentPreview == null) {
+                            menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "save") }
                     }
                 }
             }
@@ -207,16 +208,17 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 SettingsNavigationRow(value.title, { prepare(value.copy(id = UUID.randomUUID().toString()), "start") }, Modifier.weight(1f),
                     value = stringResource(R.string.lists_pinned).takeIf { value.pinned },
-                    icon = if (value.pinned) lineIcon(R.drawable.ic_star) else null, enabled = enabled && currentPreview == null)
+                    icon = if (value.pinned) lineIcon(R.drawable.ic_star) else null, enabled = enabled && currentPreview == null, arrow = false)
                 Box {
                     IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, value.title)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(text = { Text(stringResource(R.string.lists_edit_saved)) }, enabled = enabled && !busy && !pending && currentPreview == null,
-                            onClick = { menu = false; prepare(value, "save") })
-                        DropdownMenuItem(text = { Text(stringResource(if (value.pinned) R.string.lists_unpin else R.string.lists_pin)) }, enabled = enabled && !busy && !pending,
-                            onClick = { menu = false; run { online(SharedLists.command(library, value.id, value.copy(pinned = !value.pinned))) } })
-                        DropdownMenuItem(text = { Text(stringResource(R.string.lists_delete_saved)) }, enabled = enabled && !busy && !pending,
-                            onClick = { menu = false; deleted = value to (library?.getString("version") ?: "0") })
+                        MenuAction(R.string.lists_edit_saved, R.drawable.ic_pencil, "saved-list-edit", enabled && !busy && !pending && currentPreview == null) {
+                            menu = false; prepare(value, "save") }
+                        MenuAction(if (value.pinned) R.string.lists_unpin else R.string.lists_pin, if (value.pinned) R.drawable.ic_star_off else R.drawable.ic_star,
+                            "saved-list-pin", enabled && !busy && !pending) { menu = false; run { online(SharedLists.command(library, value.id, value.copy(pinned = !value.pinned))) } }
+                        MenuDivider()
+                        MenuAction(R.string.lists_delete_saved, R.drawable.ic_trash_2, "saved-list-delete", enabled && !busy && !pending, danger = true) {
+                            menu = false; deleted = value to (library?.getString("version") ?: "0") }
                     }
                 }
             }
@@ -225,17 +227,13 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             modifier = Modifier.testTag("lists-refresh")) { Text(refreshLabel) }
     }
     }
-    if (discard) AlertDialog(onDismissRequest = { discard = false },
-        title = { Text(stringResource(R.string.voice_discard_draft)) },
-        text = { Text(stringResource(R.string.voice_discard_confirm)) },
-        confirmButton = { TextButton(onClick = { discard = false; change(null) }, modifier = Modifier.testTag("lists-confirm-discard")) {
-            Text(stringResource(R.string.voice_discard_draft))
-        } },
-        dismissButton = { TextButton(onClick = { discard = false }) { Text(stringResource(R.string.back)) } })
-    deleted?.let { (value, version) -> AlertDialog(onDismissRequest = { deleted = null },
-        title = { Text(stringResource(R.string.lists_delete_saved)) }, text = { Text(stringResource(R.string.lists_delete_confirm, value.title)) },
-        confirmButton = { TextButton(onClick = { deleted = null; run { online(SharedLists.command(library, value.id, null).put("expectedVersion", version)) } }, enabled = enabled && !busy) { Text(stringResource(R.string.lists_delete_saved)) } },
-        dismissButton = { TextButton(onClick = { deleted = null }) { Text(stringResource(R.string.back)) } }) }
+    if (discard) BunDialog(stringResource(R.string.voice_discard_draft), { discard = false }, action = stringResource(R.string.delete), danger = true,
+        actionTag = "lists-confirm-discard", onAction = { discard = false; change(null) }) { Text(stringResource(R.string.voice_discard_confirm)) }
+    deleted?.let { (value, version) -> BunDialog(stringResource(R.string.lists_delete_saved), { deleted = null }, action = stringResource(R.string.delete), danger = true,
+        enabled = enabled && !busy, actionTag = "lists-confirm-delete",
+        onAction = { deleted = null; run { online(SharedLists.command(library, value.id, null).put("expectedVersion", version)) } }) {
+        Text(stringResource(R.string.lists_delete_confirm, value.title))
+    } }
 }
 
 @Composable
@@ -312,28 +310,23 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
     if (review && stale) {
         val lists = library!!.getJSONArray("lists")
         val current = (0 until lists.length()).map { SavedHouseholdList.read(lists.getJSONObject(it)) }.find { it.id == value.id }
-        AlertDialog(onDismissRequest = { review = false },
-            title = { Text(stringResource(R.string.lists_review)) },
-            text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(if (current == null) R.string.lists_review_missing else R.string.lists_review_hint))
-                if (current != null) {
-                    Text(current.title, style = MaterialTheme.typography.titleMedium)
-                    if (current.pinned) Text(stringResource(R.string.lists_pinned))
-                    current.notes?.let { Text(it) }
-                    current.items.forEach { item ->
-                        Text(item.title)
-                        item.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                    }
-                }
-            } },
-            confirmButton = { TextButton(onClick = {
+        BunDialog(stringResource(R.string.lists_review), { review = false }, enabled = enabled && !pending, actionTag = "list-confirm-review",
+            action = stringResource(if (current == null) R.string.lists_review_new else R.string.lists_review_keep), onAction = {
                 // Consent applies only to the content/version displayed in this review.
                 onChange(draft.put("version", latestVersion).put("list",
                     (if (current == null) value.copy(id = UUID.randomUUID().toString()) else value).json()).toString())
                 review = false
-            }, enabled = enabled && !pending, modifier = Modifier.testTag("list-confirm-review")) {
-                Text(stringResource(if (current == null) R.string.lists_review_new else R.string.lists_review_keep))
-            } },
-            dismissButton = { TextButton(onClick = { review = false }) { Text(stringResource(R.string.back)) } })
+            }) {
+            Text(stringResource(if (current == null) R.string.lists_review_missing else R.string.lists_review_hint))
+            if (current != null) {
+                Text(current.title, style = MaterialTheme.typography.titleMedium)
+                if (current.pinned) Text(stringResource(R.string.lists_pinned))
+                current.notes?.let { Text(it) }
+                current.items.forEach { item ->
+                    Text(item.title)
+                    item.notes?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
     }
 }

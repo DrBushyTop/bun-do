@@ -5,31 +5,31 @@ import android.net.Uri
 import android.os.Build
 import fi.bundo.data.InboxLimits
 import fi.bundo.data.ModelInstaller
-import fi.bundo.data.SpeechStorageFull
 import fi.bundo.data.RecordingStorageFull
 import fi.bundo.data.RecordingStore
-import fi.bundo.data.VoiceRecording
 import fi.bundo.data.SavedRecording
+import fi.bundo.data.SpeechStorageFull
 import fi.bundo.data.VoiceDraft
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.cancel
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import fi.bundo.data.VoiceRecording
 import java.io.File
 import java.io.FilterInputStream
 import java.io.InputStream
 import java.net.URI
 import javax.net.ssl.HttpsURLConnection
 import kotlin.coroutines.coroutineContext
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 data class ReviewUse(val id: String, val target: fi.bundo.data.VoiceTarget?, val draft: VoiceDraft)
 
@@ -88,6 +88,7 @@ class VoiceController(
     private var recorder: RecordingInput? = null
     private var stopReason = ""
     private var stopRequested = false
+    private var discarding = false
     private var verifiedModel: File? = null
     private var activeRecording: String? = null
 
@@ -280,12 +281,12 @@ class VoiceController(
                 }
                 recorder = null
                 if (stopReason.isNotEmpty()) {
-                    withContext(Dispatchers.IO) { store.failed(row.id, stopReason) }
+                    withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else store.failed(row.id, stopReason) }
                     mutable.update { it.copy(message = stopReason) }
                 } else recognize(row.id, revision = revision)
             } catch (error: Exception) {
                 recorder = null
-                withContext(Dispatchers.IO) { store.failed(row.id, "RECORDING_FAILED") }
+                withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else store.failed(row.id, "RECORDING_FAILED") }
                 throw error
             }
         }
@@ -307,6 +308,9 @@ class VoiceController(
             stop()
         } else work?.cancel()
     }
+
+    /** Cancels and deletes the recording, even when recordings are otherwise kept. */
+    fun discard() { if (state.value.busy) { discarding = true; cancel() } }
 
     fun retry(id: String) = start("TRANSCRIBING") { recognize(id) }
     fun retryOffline(id: String) = start("TRANSCRIBING") { recognize(id, offlineOnly = true) }
@@ -402,7 +406,7 @@ class VoiceController(
         } catch (error: Throwable) {
             // JNI decode cannot be interrupted. Cancel its result and apply the recorded retention choice.
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
-                try { store.failed(id, when (error) {
+                try { if (discarding && error is CancellationException) store.delete(id) else store.failed(id, when (error) {
                     is CancellationException -> "CANCELED"
                     is SpeechFailure -> error.code
                     is fi.bundo.data.TranscriptTooLong -> "TOO_LONG"
@@ -420,6 +424,7 @@ class VoiceController(
     private fun start(phase: String, operation: suspend () -> Unit) {
         if (!state.value.loaded || state.value.busy) return
         mutable.update { it.copy(phase = phase, progress = 0f, seconds = 0, message = "") }
+        discarding = false
         work = scope.launch {
             try { operation() }
             catch (_: CancellationException) { mutable.update { it.copy(message = "CANCELED") } }

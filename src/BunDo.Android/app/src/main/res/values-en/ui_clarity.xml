@@ -1,6 +1,6 @@
 <resources>
     <string name="family_account">Family and account</string>
-    <string name="family_members_invites">Family members and invitations</string>
+    <string name="family_members_invites">Members and invitations</string>
     <string name="about_family_tasks">About shared tasks</string>
     <string name="continue_action">Continue</string>
     <string name="details_expanded">Expanded</string>
@@ -13,7 +13,6 @@
     <string name="account_switch">Use another account</string>
     <string name="account_switch_warning">Saved work stays locked to this account. Sign back into the same account to use it. Save a recovery file first if you need a separate copy.</string>
     <string name="account_sign_out_warning">Saved work stays on this device, locked to this account. Sign back into the same account to continue. Save a recovery file first if you need a separate copy.</string>
-    <string name="account_remove_device_data">Remove data from this device</string>
     <string name="account_delete_warning">Permanently deletes this account\'s local tasks, drafts and recordings from this device, including work not yet synced. Shared tasks already synced stay with the family. Save a recovery file before deleting if you need these local copies. This cannot be undone.</string>
     <string name="account_registration_warning">Reconnects this device. Saved text stays available for recovery; old actions are not sent to the family automatically.</string>
     <string name="account_revoke_title">Disconnect old device</string>

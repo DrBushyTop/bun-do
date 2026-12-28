@@ -4,14 +4,16 @@ import android.graphics.Bitmap
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.SharedWorkspaceScreen
+import java.io.File
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
@@ -19,8 +21,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class SharedRecoveryUiTest {
@@ -108,9 +108,10 @@ class SharedRecoveryUiTest {
         val (data, state) = fixture(false, "light")
         compose.onNodeWithTag("shared-recovery").performClick()
         compose.onNodeWithText("Siivoa varaston alahylly").assertIsDisplayed()
-        val currentTitle = compose.activity.getString(R.string.shared_current, "Järjestä varaston hyllyt")
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(currentTitle).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText(currentTitle).performScrollTo().assertIsDisplayed()
+        val currentTitle = "Järjestä varaston hyllyt"
+        val current = hasText(currentTitle) and hasAnyAncestor(isDialog())
+        compose.waitUntil(10_000) { compose.onAllNodes(current).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(current).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText(text(R.string.shared_reapply)).performScrollTo().assertIsDisplayed()
         screenshot("recovery-conflict-light.png")
         compose.onNodeWithText(text(R.string.shared_dismiss)).performScrollTo().performClick()

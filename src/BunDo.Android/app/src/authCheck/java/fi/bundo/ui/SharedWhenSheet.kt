@@ -14,14 +14,14 @@ import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.nullableString
-import org.json.JSONObject
 import java.time.Instant
+import org.json.JSONObject
 
 /** Everything about a task's time in one place: its day, hiding it for a while, and repeating it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun SharedWhenSheet(task: JSONObject, details: String, membership: JSONObject?, enabled: Boolean, onDetails: (String, Boolean) -> Unit,
-    onAction: (SharedTaskAction) -> Unit, onRepeat: (String, String?) -> Unit, onDismiss: () -> Unit) {
+    onAction: (SharedTaskAction) -> Unit, onRepeat: (String, String?) -> Unit, failed: Boolean = false, onDismiss: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = if (darkTheme()) MaterialTheme.colorScheme.surfaceContainer else MaterialTheme.colorScheme.surface) {
         Column(Modifier.semantics { testTagsAsResourceId = true }.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).testTag("when-sheet"),
@@ -33,13 +33,14 @@ internal fun SharedWhenSheet(task: JSONObject, details: String, membership: JSON
             val ready = enabled && !repeating
             TaskDateFields(R.string.when_due, details, ready, onDate = { chosen = true }) { onDetails(it, chosen) }
             DetailSection(R.string.when_hide) {
+                val today = java.time.LocalDate.now(java.time.ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki"))
                 val hidden = task.nullableString("snoozedUntil")?.let { Instant.parse(it) > Instant.now() } == true
-                Text(stringResource(R.string.when_hide_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(stringResource(if (nextMonday(today) == null) R.string.when_hide_hint_sunday else R.string.when_hide_hint, timeText(MORNING)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (hidden) OutlinedButton(enabled = ready, modifier = Modifier.testTag("task-unsnooze"),
                     onClick = { onAction(SharedTaskAction("ClearSnooze", task.toString())) }) { Text(stringResource(R.string.when_show_now)) }
                 SharedSnoozePresets(task, membership, ready, onAction)
             }
-            if (task.isNull("parentId")) DetailSection(R.string.when_repeat) { SharedRepeatControls(task, membership, enabled, { repeating = it }, onRepeat) }
+            if (task.isNull("parentId")) DetailSection(R.string.when_repeat) { SharedRepeatControls(task, membership, enabled, failed, { repeating = it }, onRepeat) }
         }
     }
 }

@@ -22,15 +22,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.identity.SignInModel
 import fi.bundo.ui.*
-import kotlinx.coroutines.runBlocking
-import org.json.JSONArray
-import org.json.JSONObject
-import org.junit.Assert.*
-import org.junit.Test
-import org.junit.Rule
-import org.junit.rules.RuleChain
 import java.io.File
 import java.util.Locale
+import kotlinx.coroutines.runBlocking
+import org.json.JSONObject
+import org.junit.Assert.*
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
 
 class TaskFirstUiTest {
     private val compose = createAndroidComposeRule<MainActivity>()
@@ -160,11 +159,10 @@ class TaskFirstUiTest {
         compose.onNodeWithText(renderedResources.getString(R.string.account_sign_out_warning), substring = true).assertIsDisplayed()
         compose.onNodeWithText(renderedResources.getString(R.string.account_delete_warning), substring = true).assertDoesNotExist()
         compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).performClick()
-        compose.onNodeWithTag("account-delete-details").performScrollTo().performClick()
         compose.onNodeWithTag("account-delete").performScrollTo().performClick()
         val confirmBounds = compose.onNodeWithText(renderedResources.getString(R.string.account_delete_confirm)).fetchSemanticsNode().boundsInRoot
         val cancelBounds = compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).fetchSemanticsNode().boundsInRoot
-        assertTrue("Confirmation and cancel must not overlap", confirmBounds.bottom <= cancelBounds.top || cancelBounds.bottom <= confirmBounds.top)
+        assertTrue("Confirmation and cancel must not overlap", !confirmBounds.overlaps(cancelBounds))
         screenshot("delete-confirmation-$language")
         compose.onNode(hasText(renderedResources.getString(R.string.account_delete_warning), substring = true) and hasAnyAncestor(isDialog())).assertIsDisplayed()
         compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).performClick()

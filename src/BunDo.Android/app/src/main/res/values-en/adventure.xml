@@ -18,7 +18,6 @@
     <string name="adventure_retry">Retry</string>
     <string name="adventure_accept">Start our adventure</string>
     <string name="adventure_accept_hint">Starts for the whole family. Tasks stay as they are, without being claimed.</string>
-    <string name="adventure_not_now">Back</string>
     <string name="adventure_source_unavailable">Task unavailable. Remove it from the adventure or choose another.</string>
     <string name="adventure_task_done">Complete</string>
     <string name="adventure_estimate">Estimate: %1$d / 3 stars · about %2$d min</string>

@@ -10,22 +10,18 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.JourneyProgress
-import org.json.JSONObject
 import java.time.Instant
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
+import org.json.JSONObject
 
 @Composable
 internal fun SharedJourneyScreen(progress: String?, busy: Boolean, failed: Boolean, allowed: Boolean,
@@ -37,42 +33,42 @@ internal fun SharedJourneyScreen(progress: String?, busy: Boolean, failed: Boole
     RefreshPage(refreshLabel, busy, allowed, onRefresh, Modifier.testTag("journey-page")) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("journey-screen"),
         verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            RefreshHeading(stringResource(R.string.journey_title), refreshLabel, allowed && !busy, onRefresh)
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp)) {
+            RefreshHeading(stringResource(R.string.journey_title), refreshLabel, allowed && !busy, onRefresh, onBack)
         }
         HouseholdWorld()
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            if (failed) ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("journey-error"))
+            if (failed) {
+                ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("journey-error"))
+                OutlinedButton(onClick = onRefresh, enabled = allowed && !busy, modifier = Modifier.testTag("journey-retry")) { Text(stringResource(R.string.adventure_retry)) }
+            }
             if (journey == null) {
                 Text(stringResource(R.string.journey_loading))
             } else {
                 Text(stringResource(routeName(journey.routeId)), style = MaterialTheme.typography.titleLarge)
                 Text(stringResource(R.string.journey_at, locationName(journey.locationId, journey.locationIndex)))
+                // At the end of the path there is no next stop to count towards.
+                if (journey.resting) Text(stringResource(R.string.journey_resting), modifier = Modifier.testTag("journey-resting"))
+                else {
                 Text(pluralStringResource(R.plurals.journey_progress, journey.completionsPerLocation, journey.locationCompletions, journey.completionsPerLocation),
                     modifier = Modifier.testTag("journey-progress"))
                 LinearProgressIndicator(progress = { journey.locationCompletions.toFloat() / journey.completionsPerLocation },
                     modifier = Modifier.fillMaxWidth().clearAndSetSemantics { }, gapSize = 0.dp, drawStopIndicator = {})
-                if (journey.resting) Text(stringResource(R.string.journey_resting), modifier = Modifier.testTag("journey-resting"))
+                }
                 JourneyStops(journey)
                 HelpDisclosure(stringResource(R.string.journey_how), Modifier.testTag("journey-details")) {
                     Text(stringResource(R.string.journey_explanation), style = MaterialTheme.typography.bodyMedium)
                 }
-                val formatter = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0])
-                    .withZone(ZoneId.of(snapshot.getJSONObject("statistics").getString("zoneId")))
-                Text(stringResource(R.string.progress_as_of, formatter.format(Instant.parse(snapshot.getString("asOf")))),
-                    style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.progress_as_of, momentText(Instant.parse(snapshot.getString("asOf")), ZoneId.of(snapshot.getJSONObject("statistics").getString("zoneId")))),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (journey.completedRoutes.isNotEmpty()) {
                     HorizontalDivider()
-                    Text(stringResource(R.string.journey_history), style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.semantics { heading() })
+                    SectionLabel(stringResource(R.string.journey_history))
                     journey.completedRoutes.forEach { route ->
                         Text(stringResource(routeName(route)), modifier = Modifier.testTag("journey-history-$route"))
                     }
                 }
-            }
-            if (failed) TextButton(onClick = onRefresh, enabled = allowed && !busy, modifier = Modifier.testTag("journey-retry")) {
-                Text(stringResource(R.string.adventure_retry))
             }
         }
     }

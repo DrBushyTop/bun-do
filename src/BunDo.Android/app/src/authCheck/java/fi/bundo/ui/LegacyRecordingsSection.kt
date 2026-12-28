@@ -2,24 +2,25 @@ package fi.bundo.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.bundo.R
 import fi.bundo.data.AccountData
 import fi.bundo.data.AccountStore
@@ -28,15 +29,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.text.DateFormat
-import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LegacyRecordingsSection(accounts: AccountStore, data: AccountData, onSaved: () -> Unit) {
     val context = LocalContext.current
-    val dateFormat = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT,
-        LocalConfiguration.current.locales[0])
     val scope = rememberCoroutineScope()
     var reviewVoice by rememberSaveable { mutableStateOf(false) }
     var preview by remember(data.lease.generation) { mutableStateOf<LegacyRecordings?>(null) }
@@ -93,40 +90,38 @@ fun LegacyRecordingsSection(accounts: AccountStore, data: AccountData, onSaved: 
             }
         }
         if (state.recordings.isNotEmpty()) {
-            Text(stringResource(R.string.legacy_audio_title), style = MaterialTheme.typography.titleMedium)
+            SectionLabel(stringResource(R.string.legacy_audio_title))
             Text(stringResource(R.string.legacy_audio_explanation))
-            for (item in state.recordings) Column(Modifier.padding(top = 8.dp).testTag("legacy-recording")) {
-                Text(dateFormat.format(Date(item.recording.createdAt)))
-                Text(stringResource(R.string.voice_expires,
-                    dateFormat.format(Date(item.recording.expiresAt))))
+            state.recordings.forEachIndexed { index, item -> Column(Modifier.testTag("legacy-recording"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Text(momentText(java.time.Instant.ofEpochMilli(item.recording.createdAt)), style = MaterialTheme.typography.titleSmall)
+                Text(stringResource(R.string.voice_expires, momentText(java.time.Instant.ofEpochMilli(item.recording.expiresAt))) + ". " + stringResource(R.string.voice_export_warning),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!item.readable) Text(stringResource(R.string.legacy_audio_unreadable))
+                val wide = Modifier.fillMaxWidth().heightIn(min = 44.dp)
                 OutlinedButton(enabled = !busy && item.readable, onClick = { run {
                     accounts.legacyAudio.recover(data, item.source)
                     data.lease.check()
                     withContext(Dispatchers.Main) { showVoice = true }
-                } }, modifier = Modifier.testTag("legacy-recover")) { Text(stringResource(R.string.legacy_audio_recover)) }
-                Text(stringResource(R.string.voice_export_warning), style = MaterialTheme.typography.bodySmall)
+                } }, modifier = wide.testTag("legacy-recover")) { Text(stringResource(R.string.legacy_audio_recover)) }
                 OutlinedButton(enabled = !busy && item.readable, onClick = {
                     exportSource = item.source
                     exportOwner = data.lease.owner
                     exportGeneration = data.lease.generation
                     export.launch("bun-do-old-recording.wav")
-                }, modifier = Modifier.testTag("legacy-export")) { Text(stringResource(R.string.voice_export)) }
-                TextButton(enabled = !busy, onClick = { deleting = item.source }, modifier = Modifier.testTag("legacy-delete")) {
-                    Text(stringResource(R.string.voice_delete))
+                }, modifier = wide.testTag("legacy-export")) { Text(stringResource(R.string.voice_export)) }
+                OutlinedButton(enabled = !busy, onClick = { deleting = item.source }, modifier = wide.testTag("legacy-delete")) {
+                    Text(stringResource(R.string.voice_delete), color = if (busy) androidx.compose.ui.graphics.Color.Unspecified else MaterialTheme.colorScheme.error)
                 }
-            }
+            } }
         }
     }
     deleting?.let { key ->
-        AlertDialog(onDismissRequest = { if (!busy) deleting = null },
-            title = { Text(stringResource(R.string.voice_delete)) },
-            text = { Text(stringResource(R.string.legacy_audio_delete_confirm)) },
-            confirmButton = { TextButton(enabled = !busy, onClick = { run {
+        BunDialog(stringResource(R.string.voice_delete), { deleting = null }, closable = !busy, enabled = !busy, action = stringResource(R.string.delete), danger = true,
+            actionTag = "legacy-confirm-delete", onAction = { run {
                 accounts.legacyAudio.delete(data, key)
                 withContext(Dispatchers.Main) { deleting = null }
-            } }) { Text(stringResource(R.string.voice_delete)) } },
-            dismissButton = { TextButton(enabled = !busy, onClick = { deleting = null }) { Text(stringResource(R.string.back)) } })
+            } }) { Text(stringResource(R.string.legacy_audio_delete_confirm)) }
     }
     if (showVoice && reviewVoice) VoiceSheet(data.voice,
         onDismiss = { reviewVoice = false; data.voice.closeReview() },

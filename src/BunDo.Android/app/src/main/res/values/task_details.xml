@@ -2,9 +2,8 @@
     <string name="detail_due">Eräpäivä</string>
     <string name="detail_today">Tänään</string>
     <string name="detail_tomorrow">Huomenna</string>
-    <string name="detail_add_time">Lisää kellonaika</string>
+    <string name="detail_add_time">Lisää</string>
     <string name="detail_date_only">Vain päivä</string>
-    <string name="detail_remove_due">Poista eräpäivä</string>
     <string name="detail_urgent">Kiireellinen</string>
     <string name="detail_gap">Kellonaika osuu kesäaikasiirtymän aukkoon. Aikaa siirretään aukon verran eteenpäin.</string>
     <string name="detail_overlap">Kellonaika esiintyy kahdesti. Käytetään aikaisempaa hetkeä.</string>

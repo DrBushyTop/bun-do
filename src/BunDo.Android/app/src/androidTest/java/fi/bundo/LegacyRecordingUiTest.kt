@@ -1,48 +1,48 @@
 package fi.bundo
 
-import android.content.res.Configuration
 import android.app.Activity
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.view.ViewGroup
-import androidx.activity.compose.setContent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.setContent
 import androidx.activity.result.ActivityResultRegistry
 import androidx.activity.result.ActivityResultRegistryOwner
 import androidx.activity.result.contract.ActivityResultContract
-import androidx.core.app.ActivityOptionsCompat
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.*
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.junit4.StateRestorationTester
+import androidx.core.app.ActivityOptionsCompat
 import androidx.room.testing.MigrationTestHelper
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.LegacyRecordingsSection
+import java.io.File
+import java.security.KeyStore
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.security.KeyStore
-import java.util.Locale
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class LegacyRecordingUiTest {
@@ -123,10 +123,10 @@ class LegacyRecordingUiTest {
     @Test fun englishLightDeleteRequiresConfirmationAndKeepsSourceWhenCanceled() = fixture("en", "light") { accounts ->
         compose.onNodeWithTag("legacy-delete").performClick()
         compose.onNodeWithText("Permanently delete this recording? Export it first if you want to keep it.").assertIsDisplayed()
-        compose.onNodeWithText("Back").performClick()
+        compose.onNodeWithText("Cancel").performClick()
         assertEquals(1, runBlocking { accounts.legacyAudio.preview(accounts.active.value!!).recordings.size })
         compose.onNodeWithTag("legacy-delete").performClick()
-        compose.onAllNodesWithText("Delete recording").onLast().performClick()
+        compose.onNodeWithTag("legacy-confirm-delete").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithTag("legacy-recording").fetchSemanticsNodes().isEmpty() }
         assertTrue(runBlocking { accounts.legacyAudio.preview(accounts.active.value!!).recordings.isEmpty() })
     }

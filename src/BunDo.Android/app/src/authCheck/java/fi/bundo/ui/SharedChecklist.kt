@@ -8,14 +8,14 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import fi.bundo.R
 import fi.bundo.data.*
 import org.json.JSONObject
@@ -76,11 +76,10 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
         if (canAdd && (checklist || offerSplit)) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
             Modifier.testTag("checklist-add"), icon = if (checklist) R.drawable.ic_plus else R.drawable.ic_list_checks)
     }
-    confirmation?.let { action -> AlertDialog(onDismissRequest = { confirmation = null },
-        title = { Text(stringResource(R.string.task_complete)) },
-        text = { Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant))) },
-        confirmButton = { TextButton(enabled = enabled, onClick = { confirmation = null; onAction(action) }) { Text(stringResource(R.string.task_complete)) } },
-        dismissButton = { TextButton(onClick = { confirmation = null }) { Text(stringResource(R.string.back)) } }) }
+    confirmation?.let { action -> BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_done), enabled = enabled,
+        actionTag = "checklist-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
+        Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
+    } }
 }
 
 @Composable
@@ -116,19 +115,38 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
         Surface(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).imePadding(), contentAlignment = androidx.compose.ui.Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 640.dp).fillMaxSize()) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp),
-                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    IconButton(enabled = !busy, onClick = { onClose(latest()) }) {
-                        Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
-                    }
-                    Text(stringResource(if (rows == null) R.string.checklist_add else R.string.split_preview_title),
-                        style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f).padding(horizontal = 8.dp))
-                }
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                PageHeader(stringResource(if (rows != null) R.string.split_preview_title else if (canGenerate) R.string.task_split else R.string.checklist_add),
+                    { onClose(latest()) }, enabled = !busy)
+                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(draft.title, style = MaterialTheme.typography.titleMedium)
             value.nullableString("sourceDescription")?.let { Text(it) }
+            if (rows == null)
+                OutlinedTextField(value = text, onValueChange = { if (it.length <= 16000) text = it }, minLines = 4,
+                    enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("checklist-draft"), label = { Text(stringResource(R.string.checklist_items)) })
+            else {
+                Text(stringResource(R.string.split_review_help))
+                for (index in 0 until rows.length()) {
+                    val row = rows.getJSONObject(index)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val label = stringResource(R.string.split_select, row.getString("text"))
+                        Checkbox(checked = row.optBoolean("selected", true), enabled = !busy,
+                            modifier = Modifier.testTag("split-select-$index").semantics { contentDescription = label }, onCheckedChange = { selected ->
+                                change { it.getJSONArray("rows").getJSONObject(index).put("selected", selected) }
+                            })
+                        OutlinedTextField(value = row.getString("text"), onValueChange = { edited ->
+                            if (InboxLimits.length(edited) <= InboxLimits.TITLE) change { it.getJSONArray("rows").getJSONObject(index).put("text", edited) }
+                        }, enabled = !busy, modifier = Modifier.weight(1f).testTag("split-item-$index"),
+                            label = { Text(stringResource(R.string.split_step, index + 1)) })
+                    }
+                }
+                TextButton(enabled = !busy, onClick = { onManual(latest()) }) { Text(stringResource(R.string.split_manual)) }
+            }
+            if (!valid && (text.isNotBlank() || rows != null)) Text(stringResource(R.string.split_invalid), color = MaterialTheme.colorScheme.error)
+            if (failed || writeFailed) Text(stringResource(R.string.checklist_save_failed), color = MaterialTheme.colorScheme.error)
+            // Writing the steps is the page's job. A suggestion is help with it, so it stands below.
             if (canGenerate || splitRequest != null) {
+                SectionLabel(stringResource(R.string.split_generate), Modifier.padding(top = 12.dp))
                 Text(stringResource(R.string.split_online_notice), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = instructions, onValueChange = { if (InboxLimits.length(it) <= 2000) change { value -> value.put("instructions", it) } },
@@ -152,31 +170,8 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
                 }
                 if (splitRequest?.optString("status") == "FAILED") Text(stringResource(R.string.split_failed), color = MaterialTheme.colorScheme.error)
                 if (splitRequest?.optString("status") == "READY" && splitRequest.optString("id") != value.optString("proposalId"))
-                    Button(enabled = !busy, onClick = onAdopt, modifier = Modifier.testTag("split-review")) { Text(stringResource(R.string.split_review)) }
+                    FilledTonalButton(enabled = !busy, onClick = onAdopt, modifier = Modifier.testTag("split-review")) { Text(stringResource(R.string.split_review)) }
             }
-            if (rows == null) {
-                OutlinedTextField(value = text, onValueChange = { if (it.length <= 16000) text = it }, minLines = 4,
-                    enabled = !busy, modifier = Modifier.fillMaxWidth().testTag("checklist-draft"), label = { Text(stringResource(R.string.checklist_items)) })
-            } else {
-                Text(stringResource(R.string.split_review_help))
-                for (index in 0 until rows.length()) {
-                    val row = rows.getJSONObject(index)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val label = stringResource(R.string.split_select, row.getString("text"))
-                        Checkbox(checked = row.optBoolean("selected", true), enabled = !busy,
-                            modifier = Modifier.testTag("split-select-$index").semantics { contentDescription = label }, onCheckedChange = { selected ->
-                                change { it.getJSONArray("rows").getJSONObject(index).put("selected", selected) }
-                            })
-                        OutlinedTextField(value = row.getString("text"), onValueChange = { edited ->
-                            if (InboxLimits.length(edited) <= InboxLimits.TITLE) change { it.getJSONArray("rows").getJSONObject(index).put("text", edited) }
-                        }, enabled = !busy, modifier = Modifier.weight(1f).testTag("split-item-$index"),
-                            label = { Text(stringResource(R.string.split_step, index + 1)) })
-                    }
-                }
-                TextButton(enabled = !busy, onClick = { onManual(latest()) }) { Text(stringResource(R.string.split_manual)) }
-            }
-            if (!valid && (text.isNotBlank() || rows != null)) Text(stringResource(R.string.split_invalid), color = MaterialTheme.colorScheme.error)
-            if (failed || writeFailed) Text(stringResource(R.string.checklist_save_failed), color = MaterialTheme.colorScheme.error)
                 }
                 HorizontalDivider()
                 Button(enabled = valid && !busy, modifier = Modifier.padding(16.dp).fillMaxWidth().heightIn(min = 44.dp).testTag("checklist-save"),

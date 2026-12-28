@@ -42,15 +42,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -84,6 +84,7 @@ fun InboxApp(
     voiceTarget: fi.bundo.data.VoiceTarget? = null,
     onAccount: (() -> Unit)? = null,
     queueTitle: String? = null,
+    queuePrivate: Boolean = false,
     canEdit: Boolean = true,
     queueTasks: List<InboxTask>? = null,
     taskControls: (@Composable (String, TaskDetailSection, (String) -> Unit, () -> Unit) -> Unit)? = null,
@@ -164,7 +165,7 @@ fun InboxApp(
                     colors = androidx.compose.material3.TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
                     title = {
                         if (home) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Icon(painterResource(R.drawable.bun_do), null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.primary)
+                            Icon(painterResource(R.drawable.bun_do), null, Modifier.size(28.dp), tint = rabbitInk())
                             Text(queueTitle ?: stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                         } else Text(stringResource(when {
                             editor != null -> if (editor.key == InboxRepository.NEW_DRAFT) R.string.new_task else R.string.edit_task
@@ -176,7 +177,11 @@ fun InboxApp(
                             Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
                         }
                     },
-                    actions = { if (home) settingsButton() },
+                    actions = {
+                        if (home) settingsButton()
+                        // Who the task is for stands beside the page's name, where the task's own page says it too.
+                        else if (editor?.key == InboxRepository.NEW_DRAFT) captureAudience?.invoke()
+                    },
                 )
             },
         ) { insets ->
@@ -184,7 +189,7 @@ fun InboxApp(
                 if (sideNavigation) queueSideNavigation?.invoke()
                 Box(Modifier.weight(1f).fillMaxSize()) {
                 when {
-                    editor != null -> Editor(state, model, canEdit, captureAudience, editorFocus, onSave = {
+                    editor != null -> Editor(state, model, canEdit, editorFocus, onSave = {
                         model.closeEditor(commit = true) {
                             if (onTaskSaved != null) onTaskSaved(it, editor.key == InboxRepository.NEW_DRAFT)
                             else feedback = HouseholdFeedback(System.nanoTime(), "file")
@@ -228,6 +233,7 @@ fun InboxApp(
                 voice,
                 target = voiceTarget,
                 autoStart = voiceAutoStart,
+                place = queueTitle, private = queuePrivate,
                 onSettings = { showVoice = false; settings = true; voiceSettings = true; voice.closeReview() },
                 onDismiss = { showVoice = false; voice.closeReview() },
                 onType = { showVoice = false; edit(InboxRepository.NEW_DRAFT, "title") },
@@ -322,8 +328,7 @@ private fun Queue(
 /** Fields keep exactly what was typed. The stored description is composed from them only when one changes. */
 @Composable
 private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
-    captureAudience: (@Composable () -> Unit)?, focusOn: String,
-    onSave: () -> Unit, modifier: Modifier, onFooterHeight: (androidx.compose.ui.unit.Dp) -> Unit) {
+    focusOn: String, onSave: () -> Unit, modifier: Modifier, onFooterHeight: (androidx.compose.ui.unit.Dp) -> Unit) {
     val draft = state.editor ?: return
     val creating = draft.key == InboxRepository.NEW_DRAFT
     val focus = remember { FocusRequester() }
@@ -335,10 +340,13 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
         ?.optString("zoneId")?.ifEmpty { null }?.let(java.time.ZoneId::of) ?: java.time.ZoneId.systemDefault() }
     val today = remember(draft.title, zone) {
         java.time.Instant.ofEpochMilli(draft.savedAt.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(zone).toLocalDate() }
-    var keepDate by rememberSaveable(draft.key) { mutableStateOf(false) }
+    // The date the person asked to leave as text. Any other date typed later is read again.
+    var keptDate by rememberSaveable(draft.key) { mutableStateOf("") }
     val quick = remember(draft.title, today) { QuickEntry.parse(draft.title, today) }
+    val readDate = "${quick.date} ${quick.time}"
+    LaunchedEffect(readDate) { if (readDate != keptDate) keptDate = "" }
     // Only a new task is read this way. Editing a title must never move words out of it.
-    val quickDate = quick.date.takeIf { creating && !keepDate && draft.details?.let { org.json.JSONObject(it).isNull("due") } == true }
+    val quickDate = quick.date.takeIf { creating && readDate != keptDate && draft.details?.let { org.json.JSONObject(it).isNull("due") } == true }
     val found = creating && (quickDate != null || quick.links.isNotEmpty())
     // What is saved: the typed line without the date and links that move to their own places.
     val title = if (!found) draft.title else if (quickDate != null) quick.title else
@@ -357,7 +365,6 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
         val value = org.json.JSONObject(next)
         when {
             quickDate == null -> model.changeDetails(next)
-            value.isNull("due") -> keepDate = true
             value.getJSONObject("due").toString() == org.json.JSONObject(shownDetails!!).getJSONObject("due").toString() ->
                 model.changeDetails(value.put("due", org.json.JSONObject.NULL).toString())
             else -> { model.change(title, description); model.changeDetails(next) }
@@ -366,11 +373,10 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
     Column(modifier.testTag(if (state.draftSaved) "draft-saved" else "draft-saving")) {
     Column(
         Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = if (creating && captureAudience != null) 0.dp else 8.dp, bottom = 16.dp).testTag("editor-content"),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp).testTag("editor-content"),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (state.writeFailed) ErrorNotice(R.string.write_failed, model::retry)
-        if (creating) captureAudience?.invoke()
         Column {
         OutlinedTextField(
             value = draft.title,
@@ -383,7 +389,7 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
             supportingText = fieldCount(title, InboxLimits.TITLE),
             modifier = Modifier.fillMaxWidth().then(if (focusOn !in listOf("next", "why")) Modifier.focusRequester(focus) else Modifier).testTag("title"),
         )
-        if (found) QuickFound(quickDate, quick, zone) { keepDate = true }
+        if (found) QuickFound(quickDate, quick, zone) { keptDate = readDate }
         }
         OutlinedTextField(value = brief.next, onValueChange = { change(brief.copy(next = it)) }, enabled = !state.working,
             label = { Text(stringResource(R.string.task_next)) }, placeholder = { Text(stringResource(R.string.task_next_hint)) },
@@ -402,7 +408,7 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
         )
         shownDetails?.let { details ->
             Column {
-                TaskDateFields(R.string.when_due, details, !state.working, onChange = ::changeDetails)
+                TaskDateFields(R.string.when_due, details, !state.working, read = quickDate != null, onChange = ::changeDetails)
                 if (creating && fi.bundo.data.SharedTaskDetails.expedited(org.json.JSONObject(details))) Text(stringResource(R.string.detail_priority_position),
                     Modifier.testTag("placement-hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -427,7 +433,7 @@ private fun QuickFound(date: java.time.LocalDate?, quick: QuickEntry, zone: java
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (date != null) {
             val day = dateText(date, java.time.LocalDate.now(zone))
-            Badge(if (quick.time == null) day else zoned("$day ${quick.time}", zone.id),
+            Badge(if (quick.time == null) day else zoned("$day ${timeText(quick.time)}", zone.id),
                 tone = Tone.TONAL, icon = R.drawable.ic_calendar)
             TextButton(onClick = onKeep, modifier = Modifier.testTag("quick-keep")) { Text(stringResource(R.string.quick_keep)) }
         }
@@ -512,13 +518,10 @@ internal fun TaskDetail(
             }
         }
     }
-    if (original) androidx.compose.material3.AlertDialog(onDismissRequest = { original = false },
-        title = { Text(stringResource(R.string.original_text)) }, text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(task.originalTitle)
-                if (task.originalDescription.isNotEmpty()) Text(task.originalDescription)
-            }
-        }, confirmButton = { TextButton(onClick = { original = false }, modifier = Modifier.testTag("task-panel-close")) { Text(stringResource(R.string.back)) } })
+    if (original) BunDialog(stringResource(R.string.original_text), { original = false }, closeTag = "task-panel-close") {
+        Text(task.originalTitle)
+        if (task.originalDescription.isNotEmpty()) Text(task.originalDescription)
+    }
 }
 
 @Composable
@@ -562,14 +565,12 @@ private fun Settings(modifier: Modifier, localOnly: Boolean, appearance: String,
         if (localOnly) Text(stringResource(R.string.local_explanation), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    if (choosingLanguage) androidx.compose.material3.AlertDialog(onDismissRequest = { choosingLanguage = false },
-        title = { Text(stringResource(R.string.language)) },
-        text = { Choices(language, choices) { choosingLanguage = false; AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) } },
-        confirmButton = { TextButton(onClick = { choosingLanguage = false }) { Text(stringResource(R.string.back)) } })
-    if (choosingAppearance) androidx.compose.material3.AlertDialog(onDismissRequest = { choosingAppearance = false },
-        title = { Text(stringResource(R.string.appearance)) },
-        text = { Choices(appearance, appearances) { choosingAppearance = false; onAppearance(it) } },
-        confirmButton = { TextButton(onClick = { choosingAppearance = false }) { Text(stringResource(R.string.back)) } })
+    if (choosingLanguage) BunDialog(stringResource(R.string.language), { choosingLanguage = false }) {
+        Choices(language, choices) { choosingLanguage = false; AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(it)) }
+    }
+    if (choosingAppearance) BunDialog(stringResource(R.string.appearance), { choosingAppearance = false }) {
+        Choices(appearance, appearances) { choosingAppearance = false; onAppearance(it) }
+    }
 }
 
 @Composable
@@ -591,10 +592,5 @@ internal fun QueueEmptyState(onShowAll: (() -> Unit)? = null) {
         }
         return
     }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp).testTag("queue-empty"),
-        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Icon(painterResource(R.drawable.bun_do), null, Modifier.size(72.dp).padding(bottom = 12.dp), tint = MaterialTheme.colorScheme.primary)
-        Text(stringResource(R.string.queue_rest), style = MaterialTheme.typography.titleLarge)
-        Text(stringResource(R.string.queue_rest_hint), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+    EmptyState(stringResource(R.string.queue_rest), Modifier.testTag("queue-empty"), stringResource(R.string.queue_rest_hint))
 }

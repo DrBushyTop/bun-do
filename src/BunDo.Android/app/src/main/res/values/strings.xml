@@ -95,7 +95,6 @@
         <item quantity="one">%1$d tehtävä hoidettu</item>
         <item quantity="other">%1$d tehtävää hoidettu</item>
     </plurals>
-    <string name="progress_period">%1$s – %2$s</string>
     <string name="progress_bucket">%1$s, hoidettu: %2$d</string>
     <plurals name="progress_streak">
         <item quantity="one">%1$d viikon putki</item>
@@ -139,7 +138,7 @@
     <string name="voice_canceled_short">Peruutettu.</string>
     <string name="voice_setup_required">Puhe tarvitsee kirjautumisen ja verkkoyhteyden tai paikallisen mallin. Valitse asetuksista.</string>
     <string name="voice_analysis_failed">Muotoilu ei onnistunut. Litterointi on tallessa, voit muokata ja tallentaa sen.</string>
-    <string name="voice_failed_short">Puhe ei onnistunut. Yritä uudelleen tai kirjoita tehtävä.</string>
+    <string name="voice_failed_short">Puhetta ei saatu tekstiksi. Äänitä uudelleen tai kirjoita tehtävä.</string>
     <string name="voice_model">Puheentunnistus</string>
     <string name="voice_model_auto">Automaattinen</string>
     <string name="voice_model_local">Vain laitteella</string>
@@ -150,11 +149,11 @@
     <string name="voice_analysis_hint">Lähettää perheen puheesta muunnetun tekstin verkkoon tekoälyehdotuksia varten. Tarkistat tekstin ennen tallentamista.</string>
     <string name="voice_keep_audio">Säilytä äänitykset 7 päivää</string>
     <string name="voice_keep_audio_hint">Pois päältä: ääni poistetaan litteroinnin tai epäonnistumisen jälkeen. Päällä: uudet äänitykset säilyvät 7 päivää vientiä varten, enintään 20 äänitystä tai 256 MiB. Ei automaattista jakoa.</string>
-    <string name="voice_history">Luonnokset ja äänitykset (%1$d)</string>
+    <string name="voice_history">Luonnokset ja äänitykset</string>
     <string name="voice_history_empty">Ei luonnoksia tai säilytettyjä äänityksiä.</string>
     <string name="voice_resume_draft">Jatka tehtävän tarkistamista</string>
     <string name="voice_recording_local">Ääni pysyy tällä puhelimella.</string>
-    <string name="voice_recording_online">Ääni lähetetään Microsoft Azureen.</string>
+    <string name="voice_recording_online">Verkossa Microsoft Azure muuntaa äänityksen tekstiksi.</string>
     <string name="voice_draft_failed">Luonnoksen tallennus ei onnistunut. Pidä tämä näkymä auki ja yritä tallennusta uudelleen.</string>
     <string name="task_actions_menu">Tehtävän valinnat</string>
     <string name="voice_revision_preview">Tarkista muutokset</string>
@@ -162,7 +161,7 @@
     <string name="voice_revision_accept">Hyväksy muutokset</string>
     <string name="voice_revision_keep">Säilytä nykyinen luonnos</string>
     <string name="voice_revision_action">Muokkaa tekoälyllä</string>
-    <string name="voice_discard_confirm">Hylätäänkö luonnos? Tätä ei voi perua.</string>
+    <string name="voice_discard_confirm">Tätä ei voi perua.</string>
     <string name="voice_revision_question">Mitä haluat muuttaa?</string>
     <string name="voice_revision_hint">Sano tai kirjoita muutokset. Voit lisätä monta vaihetta kerralla.</string>
     <string name="voice_revision_instruction">Toivomasi muutokset</string>

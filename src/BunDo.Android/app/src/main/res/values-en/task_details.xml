@@ -2,9 +2,8 @@
     <string name="detail_due">Due date</string>
     <string name="detail_today">Today</string>
     <string name="detail_tomorrow">Tomorrow</string>
-    <string name="detail_add_time">Add time</string>
+    <string name="detail_add_time">Add</string>
     <string name="detail_date_only">Date only</string>
-    <string name="detail_remove_due">Remove due date</string>
     <string name="detail_urgent">Urgent</string>
     <string name="detail_gap">This time falls in a daylight-saving gap. It moves forward by the length of the gap.</string>
     <string name="detail_overlap">This time occurs twice. The earlier instant is used.</string>

@@ -1,6 +1,5 @@
 package fi.bundo.ui
 
-import androidx.core.content.edit
 import android.database.ContentObserver
 import android.os.Handler
 import android.os.Looper
@@ -18,6 +17,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.edit
 import fi.bundo.R
 import kotlin.math.sin
 
@@ -58,13 +58,10 @@ internal fun MotionPreference() {
 }
 
 @Composable
-internal fun TaskCue(cue: String, icon: androidx.compose.ui.graphics.vector.ImageVector? = null) {
+internal fun TaskCue(icon: Int) {
     val colors = MaterialTheme.colorScheme
     Surface(color = colors.secondaryContainer, shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp)) {
-        Icon(if (icon != null) androidx.compose.ui.graphics.vector.rememberVectorPainter(icon) else painterResource(when (cue) {
-            "shop" -> R.drawable.cue_shop
-            else -> R.drawable.cue_home
-        }), null, tint = colors.onSecondaryContainer, modifier = Modifier.padding(10.dp).size(20.dp))
+        Icon(painterResource(icon), null, tint = colors.onSecondaryContainer, modifier = Modifier.padding(10.dp).size(20.dp))
     }
 }
 

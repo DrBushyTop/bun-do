@@ -18,6 +18,12 @@ import fi.bundo.reminders.OpenTask
 import fi.bundo.reminders.ReminderMoves
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.SharedWorkspaceScreen
+import java.io.File
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
@@ -27,12 +33,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.util.Locale
-import java.util.UUID
 
 /** The list, the brief of one task, and moving it. Every task here is made up. */
 @RunWith(AndroidJUnit4::class)
@@ -47,7 +47,7 @@ class NextStepUiTest {
     private lateinit var ids: List<String>
     private var opened by mutableStateOf<OpenTask?>(null)
 
-    private class Item(val title: String, val brief: String = "", val due: LocalDate? = null, val time: String? = null, val moves: Int = 0, val urgent: Boolean = false)
+    private data class Item(val title: String, val brief: String = "", val due: LocalDate? = null, val time: String? = null, val moves: Int = 0, val urgent: Boolean = false)
     private fun items(fi: Boolean) = if (fi) listOf(
         Item("Uusi testiympäristön varmenne", "Varmenne vanhenee perjantaina, ja kirjautuminen lakkaa toimimasta kaikilta.\n\n→ Avaa pyyntö ja liitä uusi avain\n\nhttps://dev.azure.com/acme/web/_workitems/edit/4127\n\nhttps://github.com/acme/site/pull/88", today, "14:00", urgent = true),
         Item("Varaa pyörän huolto", "Vaihteet hyppivät ja talvirenkaat puuttuvat.\n\n→ Soita huoltoon ennen viittä", today.minusDays(2), moves = 3),
@@ -141,6 +141,17 @@ class NextStepUiTest {
         compose.onNodeWithTag("task-when").performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isNotEmpty() }
         screenshot("$name-5b-other-day")
+        compose.onNodeWithTag("due-date").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("date-choose").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("$name-5c-calendar")
+        back()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("date-choose").fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithTag("due-time").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("time-choose").fetchSemanticsNodes().isNotEmpty() }
+        screenshot("$name-5d-clock")
+        compose.onNodeWithTag("time-cancel").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("time-choose").fetchSemanticsNodes().isEmpty() }
+        compose.waitForIdle()
         back()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("task-menu").performClick()
@@ -189,8 +200,15 @@ class NextStepUiTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("title").fetchSemanticsNodes().isEmpty() }
         compose.onNodeWithTag("capture").performClick()
         compose.onNodeWithTag("title").performTextInput("Plan tomorrow")
-        compose.onNodeWithTag("due-clear").performScrollTo().performClick()
-        compose.onNodeWithTag("due-tomorrow").assertIsNotSelected()
+        // The date is taken back where it was found, not in two places.
+        compose.onNodeWithTag("due-clear").assertDoesNotExist()
+        compose.onNodeWithTag("quick-keep").performScrollTo().performClick()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().assertIsNotSelected()
+        // Only that date was turned down. Another one is read again.
+        compose.onNodeWithTag("title").performTextReplacement("Plan today")
+        compose.onNodeWithTag("quick-keep").assertExists()
+        compose.onNodeWithTag("title").performTextReplacement("Plan tomorrow")
+        compose.onNodeWithTag("quick-keep").performScrollTo().performClick()
         compose.onNodeWithTag("save").performClick()
         compose.waitUntil(5_000) { created().size == 2 }
         assertEquals("Plan tomorrow", created()[1].title)
@@ -205,11 +223,17 @@ class NextStepUiTest {
         compose.onNodeWithTag("task-detail-content").assertIsDisplayed()
     }
 
+    @Test fun nextWeekIsNotOfferedWhenItIsTomorrow() {
+        assertNull(fi.bundo.ui.nextMonday(LocalDate.of(2026, 12, 27)))
+        assertEquals(LocalDate.of(2027, 1, 4), fi.bundo.ui.nextMonday(LocalDate.of(2026, 12, 28)))
+    }
+
     @Test fun oneTaskIsOpenInTheListAndAnotherOpensInItsPlace() {
-        fixture()
+        // Today's reminder is still ahead at any hour this test runs.
+        fixture(items = items(false).map { if (it.time == null) it else it.copy(time = "23:59") })
         val row = { index: Int -> hasAnyAncestor(hasTestTag("queue-row-${ids[index]}")) }
         // The late task's reminder time has come, so it leads.
-        compose.onNode(hasTestTag("next-step-box") and row(1), useUnmergedTree = true).assertExists()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasTestTag("next-step-box") and row(1), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(hasTestTag("next-step-box") and row(0), useUnmergedTree = true).assertDoesNotExist()
         compose.onNode(hasText("Renew the test environment certificate") and row(0)).performClick()
         compose.onNode(hasTestTag("next-step-box") and row(0), useUnmergedTree = true).assertExists()
@@ -239,6 +263,36 @@ class NextStepUiTest {
         assertEquals(before, task(1).getString("description"))
         compose.waitUntil(5_000) { runBlocking { repository.moves.first()[ids[1]] == 4 } }
         compose.onNodeWithText("Moved 4 times", useUnmergedTree = true).assertExists()
+    }
+
+    @Test fun aFirstDayLeavesTheSheetOpenForATime() {
+        fixture()
+        open(4)
+        assertTrue(task(4).isNull("due"))
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !task(4).isNull("due") }
+        compose.onNodeWithTag("due-tomorrow").assertIsSelected()
+        compose.onNodeWithTag("due-time").performScrollTo().assertIsDisplayed()
+        // Moving it after that is one tap, as for any dated task.
+        compose.onNodeWithTag("due-next-week").performScrollTo().performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test fun aRepeatThatCouldNotBeSavedKeepsWhatWasChosen() {
+        fixture()
+        open(0)
+        compose.onNodeWithTag("task-when").performClick()
+        compose.onNodeWithTag("repeat-weekly").performScrollTo().performClick()
+        compose.onNodeWithTag("repeat-day-5").performScrollTo().performClick()
+        // The fixture has no server to ask.
+        compose.onNodeWithTag("repeat-save").performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithTag("repeat-failed").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("repeat-day-5").performScrollTo().assertIsSelected()
+        compose.onNodeWithTag("repeat-save").performScrollTo().assertIsEnabled()
+        screenshot("next-en-light-4c-repeat-failed")
+        compose.onNodeWithTag("repeat-cancel").performClick()
+        compose.onNodeWithTag("repeat-never").performScrollTo().assertIsSelected()
     }
 
     @Test fun aTypedLineBecomesATaskWithItsDateAndLinks() {

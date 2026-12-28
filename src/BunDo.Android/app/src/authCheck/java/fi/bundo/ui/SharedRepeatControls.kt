@@ -13,11 +13,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.nullableString
-import org.json.JSONObject
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.TextStyle
+import org.json.JSONObject
 
 @Composable
 internal fun repeatLabel(rule: JSONObject): String = if (rule.optString("frequency") == "WEEKLY")
@@ -27,7 +27,7 @@ internal fun repeatLabel(rule: JSONObject): String = if (rule.optString("frequen
 /** The first tap on a rhythm binds the edit to the task as shown, so a concurrent change is caught when saving. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, enabled: Boolean,
+internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, enabled: Boolean, failed: Boolean = false,
     onEditing: (Boolean) -> Unit = {}, onSave: (String, String?) -> Unit) {
     if (!task.isNull("parentId") || !task.isNull("deletion")) return
     if (task.optBoolean("repeatPending")) {
@@ -54,6 +54,9 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
     val report by rememberUpdatedState(onEditing)
     LaunchedEffect(basis != null) { report(basis != null) }
     LaunchedEffect(basis, picked) { picked?.let { (next, day) -> frequency = next; weekday = day } }
+    // A save that did not get through leaves what was chosen in place and says so by the buttons.
+    var tried by remember(basis) { mutableStateOf(false) }
+    val failure: @Composable () -> Unit = { if (tried && failed) ConnectionNote(stringResource(R.string.repeat_failed), Modifier.padding(vertical = 8.dp).testTag("repeat-failed")) }
     val cancel: @Composable (Modifier) -> Unit = { modifier -> OutlinedButton({ basis = null; picked = null }, modifier.testTag("repeat-cancel"), enabled) { Text(stringResource(R.string.voice_cancel)) } }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (open || active) ChoiceRow(Modifier.selectableGroup()) {
@@ -80,13 +83,16 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
                 if (zone != ZoneId.systemDefault().id) stringResource(R.string.repeat_zone, zone) else null)
             if (notes.isNotEmpty()) Text(notes.joinToString(" "), Modifier.padding(bottom = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            failure()
             ActionPair(secondary = cancel) { modifier -> Button(enabled = enabled && fi.bundo.data.InboxLimits.valid(title, description),
                 modifier = modifier.testTag("repeat-save"), onClick = {
+                    tried = true
                     onSave(displayed, JSONObject().put("frequency", frequency).put("weekday", if (frequency == "WEEKLY") weekday else JSONObject.NULL)
                         .put("zoneId", zone).put("title", title).put("description", description.ifBlank { null } ?: JSONObject.NULL).toString())
                 }) { Text(stringResource(R.string.repeat_save)) } }
         }
+        if (active && frequency.isEmpty()) failure()
         if (active && frequency.isEmpty()) ActionPair(Modifier.padding(top = 8.dp), secondary = cancel) { modifier -> Button(enabled = enabled, modifier = modifier.testTag("repeat-stop"),
-            onClick = { onSave(basis ?: task.toString(), null) }) { Text(stringResource(R.string.repeat_stop)) } }
+            onClick = { tried = true; onSave(basis ?: task.toString(), null) }) { Text(stringResource(R.string.repeat_stop)) } }
     }
 }

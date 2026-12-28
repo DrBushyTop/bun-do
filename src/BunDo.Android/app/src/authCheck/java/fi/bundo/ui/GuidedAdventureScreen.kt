@@ -3,8 +3,8 @@ package fi.bundo.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -13,9 +13,9 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.*
 import fi.bundo.speech.VoiceController
@@ -129,7 +129,6 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                 .joinToString(". ").replace(Regex("\\s+"), " ").trim()
             recording = false
         })
-    if (confirmCancel) AlertDialog(onDismissRequest = { confirmCancel = false }, title = { Text(stringResource(R.string.guided_cancel)) },
-        text = { Text(stringResource(R.string.guided_cancel_hint)) }, confirmButton = { TextButton(onClick = { confirmCancel = false; onCancel() }) {
-            Text(stringResource(R.string.guided_cancel)) } }, dismissButton = { TextButton(onClick = { confirmCancel = false }) { Text(stringResource(R.string.adventure_not_now)) } })
+    if (confirmCancel) BunDialog(stringResource(R.string.guided_cancel), { confirmCancel = false }, action = stringResource(R.string.guided_cancel), danger = true,
+        actionTag = "guided-confirm-cancel", onAction = { confirmCancel = false; onCancel() }) { Text(stringResource(R.string.guided_cancel_hint)) }
 }

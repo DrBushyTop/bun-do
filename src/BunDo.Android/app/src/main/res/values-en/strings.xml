@@ -94,7 +94,6 @@
         <item quantity="one">%1$d task completed</item>
         <item quantity="other">%1$d tasks completed</item>
     </plurals>
-    <string name="progress_period">%1$s to %2$s</string>
     <string name="progress_bucket">%1$s, completed: %2$d</string>
     <plurals name="progress_streak">
         <item quantity="one">%1$d week streak</item>
@@ -138,7 +137,7 @@
     <string name="voice_canceled_short">Canceled.</string>
     <string name="voice_setup_required">Voice needs a signed-in connection or a local model. Set it up in Settings.</string>
     <string name="voice_analysis_failed">Analysis did not finish. Your transcript is safe to edit and save.</string>
-    <string name="voice_failed_short">Voice capture did not finish. Try again or type your task.</string>
+    <string name="voice_failed_short">Speech couldn’t be turned into text. Record again or type your task.</string>
     <string name="voice_model">Speech recognition</string>
     <string name="voice_model_auto">Automatic</string>
     <string name="voice_model_local">On device</string>
@@ -149,11 +148,11 @@
     <string name="voice_analysis_hint">Sends the family’s transcribed speech online for AI suggestions. You check it before saving.</string>
     <string name="voice_keep_audio">Keep recordings for 7 days</string>
     <string name="voice_keep_audio_hint">Off: audio is deleted after transcription or failure. On: new recordings stay for 7 days for export, up to 20 recordings or 256 MiB. Nothing is shared automatically.</string>
-    <string name="voice_history">Drafts and recordings (%1$d)</string>
+    <string name="voice_history">Drafts and recordings</string>
     <string name="voice_history_empty">No drafts or retained recordings.</string>
     <string name="voice_resume_draft">Resume task review</string>
     <string name="voice_recording_local">Audio stays on this phone.</string>
-    <string name="voice_recording_online">Audio is sent to Microsoft Azure.</string>
+    <string name="voice_recording_online">When online, Microsoft Azure transcribes your recording.</string>
     <string name="voice_draft_failed">Could not save your draft. Keep this view open and try saving again.</string>
     <string name="task_actions_menu">Task options</string>
     <string name="voice_revision_preview">Review changes</string>
@@ -161,7 +160,7 @@
     <string name="voice_revision_accept">Accept changes</string>
     <string name="voice_revision_keep">Keep current draft</string>
     <string name="voice_revision_action">Revise with AI</string>
-    <string name="voice_discard_confirm">Discard this draft? This cannot be undone.</string>
+    <string name="voice_discard_confirm">This cannot be undone.</string>
     <string name="voice_revision_question">What would you like to change?</string>
     <string name="voice_revision_hint">Say or type your changes. You can add several steps at once.</string>
     <string name="voice_revision_instruction">Your changes</string>
