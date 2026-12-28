@@ -181,16 +181,18 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     var chosen by remember { mutableStateOf(emptySet<String>()) }
     var showProblems by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
+    // What the last failed action was about, so that only the place it was started from says so.
+    var failed by remember { mutableStateOf<String?>(null) }
+    var openPage by remember { mutableStateOf<String?>(null) }
     var reapply by remember { mutableStateOf<Pair<String, String>?>(null) }
-    fun run(action: suspend () -> Unit) {
+    fun run(about: String = "", action: suspend () -> Unit) {
         if (busy) return
         busy = true
-        failed = false
+        failed = null
         scope.launch {
             try { action() }
             catch (error: CancellationException) { throw error }
-            catch (_: Exception) { failed = true }
+            catch (_: Exception) { failed = about }
             finally { busy = false }
         }
     }
@@ -230,7 +232,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             data.selectHousehold(target.workspaceId, target.epoch, target.name, true)
         }
     }
-    fun previewVisibility(id: String, target: SharedWorkspace) = run {
+    fun previewVisibility(id: String, target: SharedWorkspace) = run("task:$id") {
         visibilityError = null
         try { visibilityPreview = repository.visibilityPreview(id, target) }
         catch (error: CancellationException) { throw error }
@@ -270,16 +272,16 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     }
 
     fun act(action: SharedTaskAction) {
-        run {
+        val taskId = JSONObject(action.displayed).getString("id")
+        run("task:$taskId") {
             val sequence = repository.act(action.kind, action.displayed, action.confirmedClaimant, action.after, action.before, action.until, expectedOrder = action.expectedOrder)
             SharedSyncWorker.request(context, data)
-            val taskId = JSONObject(action.displayed).getString("id")
             val message = when (action.kind) {
                 // A deleted task stays on its page, which says so and offers to restore it.
                 "CompleteTask" -> resources.getString(R.string.feedback_completed)
-                "ClaimTask" -> resources.getString(R.string.feedback_claimed)
                 "CancelTask" -> resources.getString(R.string.task_cancelled_short)
-                "SetSnooze" -> resources.getString(R.string.when_hidden)
+                "SetSnooze" -> java.time.ZoneId.of(membership?.optString("timeZoneId", "Europe/Helsinki") ?: "Europe/Helsinki").let { zone ->
+                    resources.getString(R.string.detail_snooze_until, zoned(momentText(context, resources.configuration.locales[0], java.time.Instant.parse(action.until), zone), zone.id)) }
                 "MoveTask" -> {
                     val order = repository.taskStates.first().filter { it.isNull("parentId") && it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" }
                     resources.getString(R.string.queue_position, order.indexOfFirst { it.getString("id") == taskId } + 1, order.size)
@@ -288,14 +290,13 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
             feedback = null
             if (action.kind == "CompleteTask") feedback = HouseholdFeedback(++completionTurn, "complete")
-            if (action.kind == "ClaimTask") feedback = HouseholdFeedback(System.nanoTime(), "claim")
             if (message != null) scope.launch {
                 snackbar.currentSnackbarData?.dismiss()
                 val undo = action.kind in listOf("CompleteTask", "CancelTask", "SetSnooze")
                 if (snackbar.showSnackbar(message, if (undo) undoLabel else null, withDismissAction = true,
                         duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
                     snapshotFlow { busy }.first { !it }
-                    run {
+                    run("task:$taskId") {
                         when (action.kind) {
                             "CompleteTask" -> repository.undoCompletion(taskId, sequence)
                             // These two have plain opposites, applied to the task as it is now.
@@ -309,7 +310,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
         }
     }
-    fun changeRepeat(displayed: String, blueprint: String?, onSaved: () -> Unit = {}) = run {
+    fun openWhen(id: String) { failed = null; whenId = id }
+    fun changeRepeat(displayed: String, blueprint: String?, about: String = "repeat:${JSONObject(displayed).getString("id")}", onSaved: () -> Unit = {}) = run(about) {
         repository.changeRepeat(displayed, blueprint) {
             (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
                 SharedRepeatSetup.checkConnection(context, repository, token)
@@ -321,7 +323,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     LaunchedEffect(checklistId) {
         try { checklistDraft = checklistId?.let { repository.checklistDraft(it) } }
         catch (error: CancellationException) { throw error }
-        catch (_: Exception) { failed = true }
+        catch (_: Exception) { failed = "task:$checklistId"; checklistId = null }
     }
     LaunchedEffect(selected.scope, current?.nextSequence) { SharedSyncWorker.request(context, data) }
     LaunchedEffect(current?.blocked) {
@@ -346,7 +348,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     CompositionLocalProvider(LocalAdventureArtwork provides artworkLoader) {
     InboxApp(state, model, appearance, onAppearance, voice = data.voice, voiceTarget = VoiceTarget(selected.scope), onAccount = onAccount, onWelcome = onWelcome, onReminders = onReminders, onRecovery = onRecovery, queueTitle = if (selected.personal) stringResource(R.string.visibility_only_me) else selected.name, queuePrivate = selected.personal, captureAudience = { Audience(true) }, onHomeBack = ::back,
         nextStep = { task -> byId[task.id]?.let { sharedNextStep(it, byId) } ?: TaskBrief.parse(task.description).next },
-        openTask = openTask?.id?.takeIf { openTask.scope == selected.scope }, onTaskOpened = { if (openTask?.move == true) whenId = openTask.id; onTaskOpened() },
+        openTask = openTask?.id?.takeIf { openTask.scope == selected.scope }, onTaskOpened = { if (openTask?.move == true) openWhen(openTask.id); onTaskOpened() },
         queueNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination) { selectDestination(it) } },
         queueSideNavigation = { SharedHouseholdNavigation(if (destination in listOf("journey", "adventure", "creator")) "together" else destination, rail = true) { selectDestination(it) } },
         queueContent = if (destination != "queue") ({ onOpen ->
@@ -379,7 +381,8 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             else if (destination == "journey") SharedJourneyScreen(progress, journeyBusy, journeyFailed,
                 current != null && current?.blocked == null && recovery == null, { journey(false) }, ::back)
             else SharedProgressScreen(progress, destination == "activity", byId, membership,
-                { journey(false) }, onOpen, { navigate("journey") }, { navigate("adventure") }, { navigate("queue") }, refreshing = journeyBusy, failed = journeyFailed, allowed = current != null && current?.blocked == null && recovery == null)
+                { journey(false) }, onOpen, { navigate("journey") }, { navigate("adventure") }, { navigate("queue") }, refreshing = journeyBusy, failed = journeyFailed, allowed = current != null && current?.blocked == null && recovery == null,
+                unavailable = if (current?.blocked != null) R.string.shared_access_lost else if (recovery != null) R.string.shared_rebuilding else null)
         }) else null,
         canEdit = current?.blocked == null, queueTasks = queueRows,
         canEditTask = { id -> byId[id]?.isNull("deletion") == true },
@@ -400,19 +403,23 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             }
         } },
         taskControls = { id, section, onOpen, closeMenu -> byId[id]?.let { task ->
+            if (section == TaskDetailSection.STATUS) DisposableEffect(id) {
+                openPage = id
+                onDispose { if (openPage == id) openPage = null; if (failed == "task:$id") failed = null }
+            }
             val ready = !busy && current?.blocked == null && recovery == null
             if (section == TaskDetailSection.STEPS) SharedChecklist(task, byId, membership, ready, onOpen, { checklistId = id }, ::act,
                 offerSplit = (moves[id] ?: 0) < fi.bundo.reminders.DECISION_MOVES)
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
-            SharedTaskControls(task, taskStates, membership, ready, failed, { action -> closeMenu(); act(action) }, section,
-                moves = moves[id] ?: 0, onWhen = { whenId = id }, onSplit = { checklistId = id }, onOpen = onOpen)
+            SharedTaskControls(task, taskStates, membership, ready, failed == "task:$id" && whenId == null, { action -> closeMenu(); act(action) }, section,
+                moves = moves[id] ?: 0, onWhen = { openWhen(id) }, onSplit = { checklistId = id }, onOpen = onOpen)
             // A repeat is stopped on its open task. A finished one offers the same for the task that came after it.
             if (section == TaskDetailSection.MENU && task.isNull("deletion") && task.optString("lifecycle", "OPEN") != "OPEN")
                 task.optJSONObject("repeat")?.optString("id")?.ifEmpty { null }?.let { repeat -> taskStates.find {
                     val other = it.optJSONObject("repeat")
                     it.optString("lifecycle", "OPEN") == "OPEN" && it.isNull("deletion") && !it.optBoolean("repeatPending") &&
                         other?.optString("id") == repeat && other.optBoolean("active")
-                } }?.let { next -> MenuAction(R.string.repeat_stop, R.drawable.ic_repeat, "repeat-stop", ready) { closeMenu(); changeRepeat(next.toString(), null) } }
+                } }?.let { next -> MenuAction(R.string.repeat_stop, R.drawable.ic_repeat, "repeat-stop", ready) { closeMenu(); changeRepeat(next.toString(), null, "task:$id") } }
             if (section == TaskDetailSection.MENU && task.isNull("parentId") && task.isNull("deletion") &&
                 task.optJSONObject("creation")?.optString("actorId") == membership?.optString("me")) {
                 MenuAction(if (selected.personal) R.string.visibility_share else R.string.visibility_make_private,
@@ -420,7 +427,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                     closeMenu()
                     if (selected.personal) {
                         if (households.size == 1) previewVisibility(id, households.single()) else chooseShareTarget = id
-                    } else run {
+                    } else run("task:$id") {
                         val target = data.personalWorkspace()
                         try { visibilityPreview = repository.visibilityPreview(id, target); visibilityError = null }
                         catch (error: CancellationException) { throw error }
@@ -436,7 +443,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             audience = { Audience() },
             personal = selected.personal,
             defaultView = !dueOnly && !deleted && !history && !snoozed,
-            settings = settings, moves = moves, waiting = dueIds, onMove = { whenId = it }, onEdit = onEdit,
+            settings = settings, moves = moves, waiting = dueIds, onMove = ::openWhen, onEdit = onEdit,
             viewLabel = stringResource(when { dueOnly -> R.string.reminders_due; deleted -> R.string.task_deleted_view
                 history -> R.string.task_history_view; snoozed -> R.string.task_snoozed_view; else -> R.string.queue_active }),
             viewChoices = { dismiss ->
@@ -478,30 +485,40 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 modifier = Modifier.fillMaxWidth().testTag("shared-recovery")) {
                 Text(stringResource(R.string.shared_review, problems.size))
             }
-            if (failed) Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error)
+            if (whenId == null && failed?.let { it.isEmpty() || it.startsWith("task:") && it != "task:$openPage" } == true)
+                Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error)
         }
     }) })
     whenId?.let { id -> byId[id] }?.takeIf { it.isNull("deletion") && current?.blocked == null }?.let { task ->
+        val id = task.getString("id")
         val shown = SharedTaskDetails.values(task, current ?: selected).toString()
         SharedWhenSheet(task, shown, membership,
             !busy && recovery == null, onDetails = { details, chosen ->
                 // Moving a task is one tap. A first day leaves the sheet open, where a time can still be added to it.
-                val moved = chosen && !task.isNull("due")
+                val day = JSONObject(details).optJSONObject("due")
+                val moved = chosen && day != null && !task.isNull("due")
                 if (moved) whenId = null
-                run {
-                    repository.changeDue(task.getString("id"), shown, details)
+                run("task:$id") {
+                    repository.changeDue(id, shown, details)
                     SharedSyncWorker.request(context, data)
-                    if (moved) scope.launch {
-                        val due = JSONObject(details).getJSONObject("due")
+                    if (moved && day.toString() != JSONObject(shown).getJSONObject("due").toString()) scope.launch {
                         snackbar.currentSnackbarData?.dismiss()
                         feedback = null
-                        snackbar.showSnackbar(resources.getString(R.string.when_moved, movedTo(resources, due)), withDismissAction = true)
+                        if (snackbar.showSnackbar(resources.getString(R.string.when_moved, movedTo(resources, day)), undoLabel, withDismissAction = true,
+                                duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) {
+                            snapshotFlow { busy }.first { !it }
+                            run("task:$id") {
+                                repository.undoDue(id, details, shown)
+                                SharedSyncWorker.request(context, data)
+                            }
+                        }
                     }
                 }
-            }, onAction = { whenId = null; act(it) }, onRepeat = { displayed, blueprint -> changeRepeat(displayed, blueprint) { whenId = null } }, failed = failed, onDismiss = { whenId = null })
+            }, onAction = { whenId = null; act(it) }, onRepeat = { displayed, blueprint -> changeRepeat(displayed, blueprint) { whenId = null } },
+            failed = failed == "task:$id", repeatFailed = failed == "repeat:$id", onDismiss = { whenId = null; failed = null })
     }
     if (pendingVisibility.isNotEmpty()) BunDialog(stringResource(R.string.visibility_pending_title), { pendingVisibility = emptyList() }, closable = !busy, enabled = !busy,
-        close = R.string.close, action = stringResource(R.string.household_refresh), onAction = { run {
+        close = R.string.close, action = stringResource(R.string.household_refresh), onAction = { run("visibility") {
             (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
                 SharedVisibility.retry(data, token)
                 pendingVisibility = SharedVisibility.pending(data, token)
@@ -513,7 +530,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             val request = journal.getJSONObject("request")
             val tasks = journal.getJSONObject("content").getJSONArray("tasks")
             for (index in 0 until tasks.length()) VisibilityTaskSummary(tasks.getJSONObject(index))
-            if (request.getString("source") == selected.workspaceId) OutlinedButton(enabled = !busy, onClick = { run {
+            if (request.getString("source") == selected.workspaceId) OutlinedButton(enabled = !busy, onClick = { run("visibility") {
                 (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
                     val code = SharedVisibility.cancel(data, token, request.getString("id"))
                     if (code == "ACCEPTED") visibilityError = "ALREADY_SHARED"
@@ -522,7 +539,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 SharedSyncWorker.request(context, data)
             } }) { Text(stringResource(R.string.visibility_keep_private)) }
         }
-        if (failed) Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error)
+        if (failed == "visibility") Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error)
     }
     chooseShareTarget?.let { id ->
         BunDialog(stringResource(R.string.visibility_share), { chooseShareTarget = null }, close = R.string.voice_cancel) {
@@ -532,7 +549,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
     }
     visibilityPreview?.let { preview ->
         val change = stringResource(if (preview.target.personal) R.string.visibility_make_private else R.string.visibility_share)
-        BunDialog(change, { visibilityPreview = null }, closable = !busy, enabled = !busy, action = change, onAction = { run {
+        BunDialog(change, { visibilityPreview = null }, closable = !busy, enabled = !busy, action = change, onAction = { run("visibility") {
             try {
                 val code = (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
                     SharedVisibility.send(context, data, repository, preview, token)
@@ -552,39 +569,39 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 Text(repeat.getString("title"))
                 repeat.nullableString("description")?.let { Text(it) }
             }
-            if (visibilityError != null || failed) Text(stringResource(visibilityMessage(visibilityError)), color = MaterialTheme.colorScheme.error)
+            if (visibilityError != null || failed == "visibility") Text(stringResource(visibilityMessage(visibilityError)), color = MaterialTheme.colorScheme.error)
         }
     }
     if (visibilityPreview == null && visibilityError != null) BunDialog(stringResource(R.string.task_title), { visibilityError = null }) {
         Text(stringResource(visibilityMessage(visibilityError)))
     }
-    checklistDraft?.takeUnless { dictatingSteps || current?.blocked != null }?.let { draft -> ChecklistEditor(draft, busy || current?.blocked != null, failed,
+    checklistDraft?.takeUnless { dictatingSteps || current?.blocked != null }?.let { draft -> ChecklistEditor(draft, busy || current?.blocked != null, failed == "checklist",
         repository::saveChecklistDraft,
-        onSave = { latest -> run {
+        onSave = { latest -> run("checklist") {
             repository.saveChecklistDraft(latest)
             repository.commitChecklist(latest.taskId)
             checklistId = null; checklistDraft = null
             SharedSyncWorker.request(context, data)
         } },
-        onClose = { latest -> run { repository.saveChecklistDraft(latest); checklistId = null; checklistDraft = null } },
+        onClose = { latest -> run("checklist") { repository.saveChecklistDraft(latest); checklistId = null; checklistDraft = null } },
         request = byId[draft.taskId]?.optJSONObject("cleanup"),
         canGenerate = byId[draft.taskId]?.let { !it.optBoolean("isChecklist") && it.isNull("parentId") && it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" } == true,
-        onGenerate = { latest -> run { repository.requestSplit(latest); SharedSyncWorker.request(context, data) } },
-        onAdopt = { run { checklistDraft = repository.adoptSplit(draft.taskId) } },
-        onManual = { latest -> run { checklistDraft = repository.manualChecklist(latest) } },
-        onCancel = { latest -> run {
+        onGenerate = { latest -> run("checklist") { repository.requestSplit(latest); SharedSyncWorker.request(context, data) } },
+        onAdopt = { run("checklist") { checklistDraft = repository.adoptSplit(draft.taskId) } },
+        onManual = { latest -> run("checklist") { checklistDraft = repository.manualChecklist(latest) } },
+        onCancel = { latest -> run("checklist") {
             repository.saveChecklistDraft(latest)
             repository.act("CancelCleanup", checkNotNull(byId[draft.taskId]).toString())
             SharedSyncWorker.request(context, data)
         } },
-        onDictate = { latest -> run { repository.saveChecklistDraft(latest); data.voice.closeReview(); data.voice.acknowledgeSaved(); dictatingSteps = true } }) }
+        onDictate = { latest -> run("checklist") { repository.saveChecklistDraft(latest); data.voice.closeReview(); data.voice.acknowledgeSaved(); dictatingSteps = true } }) }
     if (dictatingSteps && checklistId != null && current?.blocked == null) VoiceSheet(data.voice,
         onDismiss = { dictatingSteps = false }, onType = { dictatingSteps = false },
-        onSaved = { run { dictatingSteps = false; checklistDraft = repository.checklistDraft(checkNotNull(checklistId)) } },
-        target = VoiceTarget(selected.scope, checkNotNull(checklistId)))
+        onSaved = { run("checklist") { dictatingSteps = false; checklistDraft = repository.checklistDraft(checkNotNull(checklistId)) } },
+        target = VoiceTarget(selected.scope, checkNotNull(checklistId)), autoStart = true)
     imports?.let { texts ->
         BunDialog(stringResource(R.string.shared_import), { imports = null }, closable = !busy, enabled = !busy && chosen.isNotEmpty(),
-            action = if (texts.isEmpty()) null else stringResource(R.string.shared_copy), onAction = { run {
+            action = if (texts.isEmpty()) null else stringResource(R.string.shared_copy), onAction = { run("import") {
                 for (text in texts.filter { it.source in chosen }) {
                     repository.copyText(text.title, text.description, text.capturedAt, text.captureContext)
                     chosen = chosen - text.source
@@ -593,7 +610,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 SharedSyncWorker.request(context, data)
             } }) {
             Text(stringResource(R.string.shared_import_explanation))
-            if (failed) Text(stringResource(R.string.shared_copy_failed), color = MaterialTheme.colorScheme.error)
+            if (failed == "import") Text(stringResource(R.string.shared_copy_failed), color = MaterialTheme.colorScheme.error)
             for (text in texts) Row {
                 Checkbox(checked = text.source in chosen, enabled = !busy, onCheckedChange = { checked ->
                     chosen = if (checked) chosen + text.source else chosen - text.source
@@ -603,7 +620,9 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             if (texts.isEmpty()) Text(stringResource(R.string.shared_no_local))
         }
     }
-    if (showProblems && reapply == null) BunDialog(stringResource(R.string.shared_review, problems.size), { showProblems = false }, closable = !busy) {
+    val recoveryFailed: (@Composable () -> Unit)? = if (failed != "recovery") null else ({
+        Text(stringResource(R.string.shared_action_failed), color = MaterialTheme.colorScheme.error) })
+    if (showProblems && reapply == null) BunDialog(stringResource(R.string.shared_review, problems.size), { showProblems = false; failed = null }, closable = !busy, status = recoveryFailed) {
         Text(stringResource(R.string.shared_recovery_explanation))
         problems.forEachIndexed { index, intent ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -644,7 +663,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (mine) Button(enabled = !busy && current?.blocked == null && recovery == null, modifier = wide,
                     onClick = { reapply = intent.sequence to shared.toString() }) { Text(stringResource(R.string.shared_reapply)) }
-                val copy: () -> Unit = { run {
+                val copy: () -> Unit = { run("recovery") {
                     repository.copyText(intent.title, intent.description.orEmpty())
                     showProblems = false
                     SharedSyncWorker.request(context, data)
@@ -652,12 +671,13 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 val canCopy = !busy && current?.blocked == null && terminal
                 if (copies && !mine) Button(copy, wide, canCopy) { Text(stringResource(R.string.shared_copy_new)) }
                 else if (copies) OutlinedButton(copy, wide, canCopy) { Text(stringResource(R.string.shared_copy_new)) }
-                if (terminal) OutlinedButton({ run { repository.dismiss(intent.sequence) } }, wide, !busy) { Text(stringResource(R.string.shared_dismiss)) }
+                if (terminal) OutlinedButton({ run("recovery") { repository.dismiss(intent.sequence) } }, wide, !busy) { Text(stringResource(R.string.shared_dismiss)) }
             }
         }
     }
     reapply?.let { confirmation ->
-        BunDialog(stringResource(R.string.shared_reapply), { reapply = null }, closable = !busy, enabled = !busy, action = stringResource(R.string.shared_replace), onAction = { run {
+        BunDialog(stringResource(R.string.shared_reapply), { reapply = null; failed = null }, closable = !busy, enabled = !busy, status = recoveryFailed,
+            action = stringResource(R.string.shared_replace), onAction = { run("recovery") {
             repository.reapply(confirmation.first, confirmation.second)
             reapply = null
             SharedSyncWorker.request(context, data)

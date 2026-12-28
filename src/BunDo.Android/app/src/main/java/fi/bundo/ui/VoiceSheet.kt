@@ -29,6 +29,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fi.bundo.R
+import fi.bundo.data.InboxLimits
 import fi.bundo.data.TaskBrief
 import fi.bundo.data.VoiceDraft
 import fi.bundo.data.VoiceTarget
@@ -119,7 +120,7 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     "IDLE" -> {
                         if (state.message.isNotEmpty() && state.message !in setOf("SAVED", "INSTALLED", "EXPORTED")) {
                             ConnectionNote(listOfNotNull(stringResource(voiceMessageResource(state.message)),
-                                stringResource(R.string.voice_failed_kept).takeIf { state.keepAudio && state.message in setOf("ONLINE_FAILED", "FAILED") }).joinToString(" "),
+                                stringResource(R.string.voice_failed_kept).takeIf { state.kept }).joinToString(" "),
                                 Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 if (state.message in setOf("ONLINE_FAILED", "FAILED")) R.drawable.ic_refresh_cw else R.drawable.ic_mic)
                         }
@@ -148,7 +149,7 @@ fun VoiceSheet(controller: VoiceController, onDismiss: () -> Unit, onType: () ->
                     }
                 }
                 // Typing instead throws away what has been said, so the button says so.
-                if (state.reviewId == null) TextButton(onClick = { controller.discard(); onType() }, modifier = wide.testTag("voice-type")) {
+                if (state.reviewId == null) TextButton(onClick = { controller.discard(); onType() }, modifier = wide.testTag("voice-type"), danger = state.phase != "IDLE") {
                     Text(stringResource(if (state.phase == "IDLE") R.string.type_task else R.string.voice_discard_type))
                 }
             }
@@ -220,12 +221,11 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                     }
                     if (proposal == null) {
                         OutlinedTextField(draft.title, { controller.editReview(id, draft.copy(title = it)) }, label = { Text(stringResource(R.string.task_title)) },
-                            textStyle = MaterialTheme.typography.titleMedium, modifier = Modifier.fillMaxWidth().testTag("voice-review-title"))
-                        OutlinedTextField(brief.next, { change(brief.copy(next = it)) }, label = { Text(stringResource(R.string.task_next)) },
-                            placeholder = { Text(stringResource(R.string.task_next_hint)) },
-                            leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-next"))
+                            textStyle = MaterialTheme.typography.titleMedium, isError = InboxLimits.length(accepted.title) > InboxLimits.TITLE,
+                            supportingText = fieldCount(accepted.title, InboxLimits.TITLE), modifier = Modifier.fillMaxWidth().testTag("voice-review-title"))
+                        NextStepField(brief.next, { change(brief.copy(next = it)) }, Modifier.testTag("voice-review-next"))
                         OutlinedTextField(brief.why, { change(brief.copy(why = it)) }, label = { Text(stringResource(R.string.task_why)) },
-                            placeholder = { Text(stringResource(R.string.task_why_question)) }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("voice-review-description"))
+                            modifier = Modifier.fillMaxWidth().testTag("voice-review-description"))
                         if (dated) Column(Modifier.testTag("voice-review-when"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             val due = draft.due(spoken)
                             val date = due.substringBefore('T').ifEmpty { null }?.let(java.time.LocalDate::parse)
@@ -237,18 +237,21 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                             if (date != null && time.isNotEmpty()) Badge(zoned(timeText(java.time.LocalTime.parse(time)), state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
                         }
                         if (allowItems) OutlinedTextField(draft.items.joinToString("\n"), { controller.editReview(id, draft.copy(items = it.lines())) },
-                            label = { Text(stringResource(R.string.voice_review_items)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-items"))
-                        OutlinedTextField(brief.links, { change(brief.copy(links = it)) }, label = { Text(stringResource(R.string.task_links)) },
-                            placeholder = { Text(stringResource(R.string.task_links_hint)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-links"))
+                            label = { Text(stringResource(R.string.checklist_items)) }, modifier = Modifier.fillMaxWidth().testTag("voice-review-items"))
+                        LinksField(brief.links, { change(brief.copy(links = it)) }, Modifier.testTag("voice-review-links"))
+                        BriefCount(accepted.description)
                     } else {
                         val after = proposal.after
                         if (draft.title != after.title) RevisionChange(stringResource(R.string.task_title), draft.title, after.title)
-                        if (draft.description != after.description) RevisionChange(stringResource(R.string.task_details), draft.description, after.description)
+                        val told = TaskBrief.parse(after.description)
+                        if (brief.next != told.next) RevisionChange(stringResource(R.string.task_next), brief.next, told.next)
+                        if (brief.why != told.why) RevisionChange(stringResource(R.string.task_why), brief.why, told.why)
+                        if (brief.links != told.links) RevisionChange(stringResource(R.string.task_links), brief.links, told.links)
                         if (draft.items != after.items) RevisionChange(stringResource(R.string.checklist_title),
                             draft.items.joinToString("\n"), after.items.joinToString("\n"))
                         val days = if (dated) listOf(draft.due(spoken), after.due(spoken)).map { dayText(it, today) } else listOf("", "")
                         if (days[0] != days[1]) RevisionChange(stringResource(R.string.when_due), days[0], days[1])
-                        if (draft.title == after.title && draft.description == after.description && draft.items == after.items && days[0] == days[1])
+                        if (draft.title == after.title && brief == told && draft.items == after.items && days[0] == days[1])
                             Text(stringResource(R.string.voice_revision_unchanged))
                     }
                 }
@@ -260,7 +263,7 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                 OutlinedButton(onClick = controller::rejectRevision, modifier = modifier.testTag("voice-revision-reject")) { Text(stringResource(R.string.voice_revision_keep)) }
             }) { modifier -> Button(onClick = controller::acceptRevision, modifier = modifier.testTag("voice-revision-accept")) { Text(stringResource(R.string.voice_revision_accept)) } }
             else {
-                if (!accepted.valid) Text(stringResource(R.string.voice_review_invalid), color = MaterialTheme.colorScheme.error)
+                if (!accepted.itemsValid) Text(stringResource(R.string.voice_review_invalid), color = MaterialTheme.colorScheme.error)
                 val save: @Composable (Modifier) -> Unit = { modifier ->
                     Button(onClick = { if (useDraft) controller.useReview(id, accepted) else controller.saveReview(id, accepted) }, enabled = accepted.valid,
                         modifier = modifier.testTag("voice-review-save")) { Text(useDraftLabel ?: stringResource(R.string.save)) }
@@ -279,14 +282,14 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
         onAction = {
             when (panel) { "discard" -> controller.delete(id); "revise" -> controller.reviseReview(id, instruction) }
             panel = ""
-        }, enabled = panel != "revise" || instruction.isNotBlank() && fi.bundo.data.InboxLimits.length(instruction) <= fi.bundo.data.InboxLimits.DESCRIPTION,
+        }, enabled = panel != "revise" || instruction.isNotBlank() && InboxLimits.length(instruction) <= InboxLimits.DESCRIPTION,
         danger = panel == "discard", actionTag = "voice-panel-confirm", closeTag = "voice-panel-close") {
         when (panel) {
             "original" -> Text(draft.transcript)
             "discard" -> Text(stringResource(R.string.voice_discard_confirm))
             else -> {
                 Text(stringResource(R.string.voice_revision_hint))
-                OutlinedTextField(instruction, { if (fi.bundo.data.InboxLimits.length(it) <= fi.bundo.data.InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },
+                OutlinedTextField(instruction, { if (InboxLimits.length(it) <= InboxLimits.DESCRIPTION) { instruction = it; controller.editReview(id, draft.copy(revisionInstruction = it)) } },
                     label = { Text(stringResource(R.string.voice_revision_instruction)) }, modifier = Modifier.testTag("voice-revision-instruction"))
                 OutlinedButton(onClick = { panel = ""; onRecord() }, modifier = Modifier.fillMaxWidth().testTag("voice-revision-record")) {
                     Text(stringResource(R.string.voice_record))
@@ -334,5 +337,7 @@ internal fun voiceMessageResource(code: String): Int = when (code) {
     "REVISION_FAILED" -> R.string.voice_revision_failed
     "REVISION_OFFLINE" -> R.string.voice_revision_offline
     "ANALYSIS_FAILED" -> R.string.voice_analysis_failed
+    "INSTALL_FAILED" -> R.string.voice_install_failed
+    "EXPORT_FAILED" -> R.string.voice_export_failed
     else -> R.string.voice_failed_short
 }

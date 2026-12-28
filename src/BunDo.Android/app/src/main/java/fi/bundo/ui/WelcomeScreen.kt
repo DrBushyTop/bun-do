@@ -5,12 +5,16 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -93,10 +97,12 @@ internal fun WelcomeScreen(
                     !needsSignIn && progress.step in listOf(WelcomeStep.CREATE, WelcomeStep.JOIN) -> null
                     else -> R.drawable.welcome_gate
                 }
-                if (art != null && LocalDensity.current.fontScale < 1.8f) Image(
-                    painterResource(art), contentDescription = null, contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp).height(200.dp),
-                )
+                // The drawings are on paper. In the light it is brought to the colour of the page, in the dark it is a picture of its own.
+                val dark = darkTheme()
+                if (art != null && LocalDensity.current.fontScale < 1.8f) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Image(painterResource(art), contentDescription = null, contentScale = ContentScale.Fit, colorFilter = if (dark) null else LightPaper,
+                        modifier = Modifier.height(200.dp).then(if (dark) Modifier.clip(RoundedCornerShape(16.dp)) else Modifier))
+                }
                 Text(stringResource(title), style = MaterialTheme.typography.headlineLarge,
                     modifier = Modifier.semantics { heading() }.testTag("welcome-title"))
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -116,7 +122,6 @@ internal fun WelcomeScreen(
                         TextButton(onClick = actions.accountHelp, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(R.string.welcome_sign_in_help)) }
                     }
                     progress.step == WelcomeStep.START -> {
-                        Text(stringResource(R.string.welcome_body))
                         WelcomeButton(stringResource(R.string.welcome_local), "welcome-local", !busy, actions.dismiss)
                         Text(stringResource(R.string.welcome_local_body), style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -126,7 +131,6 @@ internal fun WelcomeScreen(
                         }
                     }
                     progress.step == WelcomeStep.FAMILY -> {
-                        Text(stringResource(R.string.welcome_family_body))
                         homes.filter { !it.deleted }.forEach { item ->
                             OutlinedButton(onClick = { actions.open(item) }, enabled = !busy,
                                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("welcome-home-${item.id}")) {
@@ -144,7 +148,7 @@ internal fun WelcomeScreen(
                         }
                     }
                     progress.step == WelcomeStep.CREATE || progress.step == WelcomeStep.JOIN -> {
-                        Text(stringResource(if (progress.step == WelcomeStep.CREATE) R.string.welcome_create_body else R.string.welcome_join_body))
+                        if (progress.step == WelcomeStep.JOIN) Text(stringResource(R.string.welcome_join_body))
                         if (progress.step == WelcomeStep.CREATE) OutlinedTextField(
                             progress.name, { if (it.length <= 80) actions.edit(progress.copy(name = it)) },
                             label = { Text(stringResource(R.string.welcome_family_name)) }, singleLine = true,
@@ -167,7 +171,6 @@ internal fun WelcomeScreen(
                     progress.step == WelcomeStep.HOME -> {
                         if (home?.active == true && !home.deleted) {
                             Text(home.name, style = MaterialTheme.typography.titleLarge)
-                            Text(stringResource(R.string.welcome_ready_body))
                             WelcomeButton(stringResource(R.string.welcome_start), "welcome-enter", !busy, actions.enter)
                             if (home.owner) {
                                 OutlinedButton(onClick = if (hasShareLink) actions.share else actions.invite, enabled = !busy,
@@ -209,6 +212,9 @@ internal fun WelcomeScreen(
         }
     }
 }
+
+/** From the drawings' own paper, #F8F7F3, to the light page, #F8F9F4. */
+private val LightPaper = ColorFilter.colorMatrix(ColorMatrix().apply { setToScale(1f, 249f / 247f, 244f / 243f, 1f) })
 
 @Composable
 private fun WelcomeButton(label: String, tag: String, enabled: Boolean, onClick: () -> Unit) {

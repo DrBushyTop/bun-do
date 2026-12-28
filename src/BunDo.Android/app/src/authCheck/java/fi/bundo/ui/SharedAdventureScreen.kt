@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
@@ -44,7 +45,6 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1000); now = Instant.now() } }
     var preview by remember(snapshot?.batchId) { mutableStateOf<AdventureChoice?>(null) }
     var edit by remember(snapshot?.active?.id, snapshot?.active?.version) { mutableStateOf(false) }
-    var leave by remember(snapshot?.active?.id, snapshot?.active?.version) { mutableStateOf(false) }
     var finish by remember(snapshot?.active?.id, snapshot?.active?.version) { mutableStateOf(false) }
     val active = snapshot?.active
     val status = snapshot?.batchStatus(now)
@@ -73,8 +73,10 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
             LinearProgressIndicator(progress = { if (snapshot.total == 0) 0f else snapshot.completed.toFloat() / snapshot.total },
                 modifier = Modifier.fillMaxWidth(), gapSize = 0.dp, drawStopIndicator = {})
             if (snapshot.complete) {
-                AdventureBow(active.id, onAcknowledge)
-                Text(stringResource(R.string.adventure_complete), style = MaterialTheme.typography.titleMedium)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AdventureBow(active.id, onAcknowledge)
+                    Text(stringResource(R.string.adventure_complete), style = MaterialTheme.typography.titleMedium)
+                }
             }
             AdventurePhases(active.draft, snapshot.tasks, tasks, onOpen)
             ActionPair(secondary = { modifier ->
@@ -84,7 +86,6 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
                     modifier = modifier.testTag("adventure-dismiss")) { Text(stringResource(R.string.adventure_dismiss)) }
                 else Button(onClick = { finish = true }, enabled = allowed && !busy, modifier = modifier.testTag("adventure-finish")) { Text(stringResource(R.string.adventure_finish)) }
             }
-            TextButton(onClick = { leave = true }, enabled = allowed && !busy, modifier = Modifier.fillMaxWidth().testTag("adventure-leave")) { Text(stringResource(R.string.adventure_leave)) }
         } else if (snapshot?.creation != null) {
             Text(stringResource(R.string.guided_pending))
         } else {
@@ -110,7 +111,7 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
             }), modifier = Modifier.testTag("adventure-status"))
         }
         if (active == null && onCreate != null) Button(onClick = onCreate, modifier = Modifier.fillMaxWidth().testTag("adventure-create")) {
-            Text(stringResource(if (snapshot?.creation != null) R.string.guided_resume else R.string.guided_title))
+            Text(stringResource(if (snapshot?.creation != null) R.string.continue_action else R.string.guided_title))
         }
         if (active == null && status == "EMPTY" && snapshot?.creation == null && onQueue != null) OutlinedButton(
             onClick = onQueue, modifier = Modifier.fillMaxWidth().testTag("adventure-add-tasks")) { Text(stringResource(R.string.adventure_add_tasks)) }
@@ -131,8 +132,6 @@ internal fun SharedAdventureScreen(snapshot: AdventureSnapshot?, busy: Boolean, 
     }
     if (finish && active != null) BunDialog(stringResource(R.string.adventure_finish), { finish = false }, action = stringResource(R.string.adventure_finish), enabled = !busy && allowed,
         actionTag = "adventure-confirm-finish", onAction = { onAction(action("finish").put("confirmed", true)); finish = false }) { Text(stringResource(R.string.adventure_finish_confirm)) }
-    if (leave && active != null) BunDialog(stringResource(R.string.adventure_leave), { leave = false }, action = stringResource(R.string.adventure_leave), enabled = !busy && allowed,
-        danger = true, actionTag = "adventure-confirm-leave", onAction = { onAction(action("leave").put("confirmed", true)); leave = false }) { Text(stringResource(R.string.adventure_leave_confirm)) }
 }
 
 internal val LocalAdventureArtwork = staticCompositionLocalOf<(suspend (AdventureChoice, Boolean) -> ArtworkResult)?> { null }
@@ -211,7 +210,7 @@ private fun AdventureEditor(active: AdventureChoice, tasks: Map<String, JSONObje
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             OutlinedTextField(phase.name, { update(phase.copy(name = it)) }, label = { Text(stringResource(R.string.adventure_phase_name)) },
                 modifier = Modifier.fillMaxWidth().testTag("adventure-phase-name-$index"))
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 SectionLabel(stringResource(R.string.guided_difficulty))
                 ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
                     Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.testTag("adventure-stars-$index-$stars"), phase.stars == stars) } }

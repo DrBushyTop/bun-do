@@ -152,10 +152,10 @@ A dialog (`BunDialog`) names what it does in its title and on its button, with C
 
 - **List.** Grouped by Today, Next 7 days, No date and Later. Late, urgent and waiting reminders count as Today. The first task is a card with why, next step and actions; the others are flat rows with the next step below the title and the date at the right. A late task says how late it is, not also the date. Only late and repeatedly moved tasks are amber; Urgent is a quiet badge. A closed late row also says how often it was moved.
 - **Capture.** One line at the bottom, with voice beside it. A date typed in the title ("tomorrow 10", "huomenna klo 10") becomes the due date, is shown under the title and as the chosen due date, and can be kept as text instead. Only that date is then left alone; another one is read again. The header says who will see the task. There is one Save. Steps are added on the task's own page.
-- **Task.** Title, date and claim, why, next step, linked work, steps. Move and Done stay at the bottom. Edit is in the header, everything else in the menu, with what ends the task last and Delete in red. Who took it is shown as initials and a name.
-- **When.** One sheet for due date, urgency, hiding until later and repeats. A choice takes effect at once and closes the sheet, except the first day given to a task: the sheet then stays open for a time. Tomorrow and next week mean 9 in the morning when hiding. Only a repeat has Save, and the rest of the sheet waits while one is being edited.
+- **Task.** Title, date and claim, why, next step, linked work, steps. A next step that is written is read; only an empty one opens the form. Move and Done stay at the bottom. Edit is in the header, everything else in the menu, with what ends the task last and Delete in red. Who took it is shown as initials and a name.
+- **When.** One sheet for due date, urgency, hiding until later and repeats. A choice takes effect at once. Moving a dated task to another day closes the sheet and can be undone, and a move that is undone is not counted. A first day, a time, urgency and clearing the date leave the sheet open. Tomorrow and next week mean 9 in the morning when hiding. Only a repeat has Save, and the rest of the sheet waits while one is being edited.
 - **Moved again.** A task shows how often it was put off from the second time. From the third, it asks whether it is still needed: break it into steps, or say that it is not. Another day is still one tap away under Move. The count is kept on the phone and is not shared.
-- **Reminders.** One notification per task, with why and next step. It stays until the task is handled or the reminder is swiped away, also over a restart of the phone. Finishing one never hides another.
+- **Reminders.** One notification per task. Closed, it shows the next step, or the reason when there is none. Open, it shows the next step, the reason and, from the third move, how often the task was moved. A checklist without a next step of its own shows its first open step. Nothing fills the space when a task has only a title. It stays until the task is handled or the reminder is swiped away, also over a restart of the phone. Finishing one never hides another.
 
 Why, next step and links are kept in the ordinary description, so older clients and other tools can read them: free text is why, a last line starting with `→ ` is the next step, and lines that are only a URL are links. See `data/TaskBrief.kt`.
 
@@ -169,9 +169,10 @@ Voice records as soon as it opens: a ring that follows the voice, the time used 
 
 - The language is plain, short and easy to understand: no jargon, no repetition, no filler or slogans. A sentence that can go, goes.
 - Finnish and English say the same thing. Finnish is the default. One word per thing: list (lista), family (perhe), hidden (piilotettu), move (siirrä).
+- A failure is said once, where the action was started, and is gone when that place is left or the action is tried again.
 - A lost connection is a quiet note with what is still shown, not an error in red. Red text is for something that was refused or lost.
 - Times follow the language and the phone's 12 or 24 hour setting (`timeText`), and never show a raw ISO value.
-- Text grows and wraps. Check font scale 1.0, 1.5 and 2.0.
+- Text grows and wraps. Check font scale 1.0, 1.5 and 2.0. From 1.5 a 24-hour time is typed, because the two rings of the clock run together.
 - Targets are 48 dp. Colour never carries a state alone.
 - State changes take about 200 ms. Reduced motion and the app's own switch turn optional motion off.
 - Say something only when the user can act on it. Undo is offered for finishing and hiding. A deleted task stays open with Restore.

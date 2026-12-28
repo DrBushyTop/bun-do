@@ -32,12 +32,12 @@ import fi.bundo.data.SharedRepository
 import fi.bundo.data.SharedSyncWorker
 import fi.bundo.data.TaskBrief
 import fi.bundo.data.nullableString
+import java.time.Instant
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
-import java.time.Instant
-import java.util.concurrent.TimeUnit
 
 internal class AndroidReminders(private val context: Context, private val data: AccountData) : ReminderSink {
     private val manager = context.getSystemService(NotificationManager::class.java)
@@ -93,24 +93,23 @@ internal class AndroidReminders(private val context: Context, private val data: 
     private fun reminder(candidate: ReminderCandidate, silent: Boolean): Notification {
         val task = candidate.task
         val brief = TaskBrief.parse(task.description)
-        val why = brief.why.take(MAX_TEXT)
-        val next = if (brief.next.isEmpty()) "" else "${TaskBrief.ARROW} ${brief.next.take(MAX_TEXT)}"
+        val step = brief.next.ifEmpty { task.step }.take(MAX_TEXT)
         val decide = task.moves >= DECISION_MOVES
-        val question = if (decide) context.resources.getQuantityString(R.plurals.reminders_decide, task.moves, task.moves) else ""
+        // What to do comes first, also when the task keeps slipping. One line shows when the reminder is closed, the rest when it is open.
+        val lines = listOf(if (step.isEmpty()) "" else "${TaskBrief.ARROW} $step", brief.why.take(MAX_TEXT),
+            if (decide) context.resources.getQuantityString(R.plurals.task_moved, task.moves, task.moves) else "").filter(String::isNotEmpty)
         val public = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.bun_do)
             .setContentTitle(context.getString(R.string.app_name)).setContentText(waitingText(1))
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC).build()
         val builder = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.bun_do)
             .setContentTitle(task.title.take(120).replace('\n', ' '))
-            .setContentText(listOf(question, next, why.replace('\n', ' ')).firstOrNull(String::isNotEmpty) ?: context.getString(R.string.reminders_now))
-            .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(question, why, next).filter(String::isNotEmpty)
-                .joinToString("\n").ifEmpty { context.getString(R.string.reminders_now) }))
             .setContentIntent(open(candidate, false)).setAutoCancel(false).setGroup(tag)
             .setDeleteIntent(broadcast(candidate, ReminderActionWorker.DISMISSED))
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setSortKey("%019d".format(candidate.at.toEpochMilli())).setWhen(candidate.at.toEpochMilli()).setShowWhen(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
             .setOnlyAlertOnce(true).setSilent(silent)
+        if (lines.isNotEmpty()) builder.setContentText(lines.first().replace('\n', ' ')).setStyle(NotificationCompat.BigTextStyle().bigText(lines.joinToString("\n")))
         if (task.place.isNotEmpty()) builder.setSubText(task.place)
         if (task.completable) builder.addAction(action(R.string.reminders_done, candidate, ReminderActionWorker.DONE))
         if (decide) {

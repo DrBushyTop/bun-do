@@ -25,6 +25,8 @@ data class ReminderTask(
     /** False when finishing needs a look in the app: a checklist, or a task someone else has taken. */
     val completable: Boolean = false,
     val moves: Int = 0,
+    /** The first open step of a checklist, for one that has no next step of its own. */
+    val step: String = "",
 )
 
 /** After this many postponements the app stops offering another delay first and asks for a decision. */

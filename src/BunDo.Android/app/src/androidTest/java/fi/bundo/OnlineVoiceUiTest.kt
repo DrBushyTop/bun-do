@@ -1,13 +1,13 @@
 package fi.bundo
 
 import android.content.res.Configuration
-import androidx.activity.compose.setContent
 import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.compose.setContent
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalConfiguration
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.Density
@@ -17,16 +17,16 @@ import fi.bundo.data.*
 import fi.bundo.speech.*
 import fi.bundo.ui.BunDoTheme
 import fi.bundo.ui.VoiceSheet
+import java.io.File
+import java.util.Locale
+import java.util.UUID
 import kotlinx.coroutines.*
+import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import java.io.File
-import java.util.Locale
-import java.util.UUID
-import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class OnlineVoiceUiTest {
@@ -141,7 +141,9 @@ class OnlineVoiceUiTest {
             } }
             compose.onNodeWithTag("record").assertExists().assertIsEnabled()
             if (failure) {
-                compose.onAllNodesWithText(translated.getString(R.string.voice_online_failed))[0].assertExists()
+                compose.onAllNodesWithText(translated.getString(R.string.voice_online_failed), substring = true)[0].assertExists()
+                // This recording was kept, so the error also says where it is.
+                compose.onNodeWithText(translated.getString(R.string.voice_failed_kept), substring = true).assertExists()
                 compose.onNodeWithTag("voice-settings-link").assertExists()
             } else {
                 compose.onNodeWithTag("install-model").assertDoesNotExist()

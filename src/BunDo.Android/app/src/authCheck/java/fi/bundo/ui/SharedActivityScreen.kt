@@ -20,7 +20,7 @@ import org.json.JSONObject
 
 @Composable
 internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObject>, membership: JSONObject?,
-    onRefresh: () -> Unit, onOpen: (String) -> Unit, refreshing: Boolean = false, failed: Boolean = false, allowed: Boolean = true) {
+    onRefresh: () -> Unit, onOpen: (String) -> Unit, refreshing: Boolean = false, failed: Boolean = false, allowed: Boolean = true, unavailable: Int? = null) {
     val snapshot = remember(progress) { progress?.let(::JSONObject) }
     val zone = snapshot?.getJSONObject("statistics")?.getString("zoneId")?.let(ZoneId::of) ?: ZoneId.systemDefault()
     val events = snapshot?.getJSONArray("activity")
@@ -32,12 +32,12 @@ internal fun SharedActivityScreen(progress: String?, tasks: Map<String, JSONObje
             Column(Modifier.padding(horizontal = 16.dp)) {
                 RefreshHeading(stringResource(R.string.progress_activity), refreshLabel, allowed && !refreshing, onRefresh)
                 // How old the list is matters only when it could not be refreshed.
-                if (failed) ConnectionNote(listOfNotNull(stringResource(R.string.journey_failed), snapshot?.let {
+                if (failed && unavailable == null) ConnectionNote(listOfNotNull(stringResource(R.string.journey_failed), snapshot?.let {
                     stringResource(R.string.progress_as_of, momentText(Instant.parse(it.getString("asOf")), zone)) }).joinToString(" "))
             }
         }
         if (snapshot == null) {
-            item { Text(stringResource(R.string.progress_unavailable), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
+            if (!failed || unavailable != null) item { Text(stringResource(unavailable ?: R.string.progress_unavailable), Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) }
         } else {
             if (events!!.length() == 0) item {
                 EmptyState(stringResource(R.string.progress_activity_none), hint = stringResource(R.string.progress_activity_empty))

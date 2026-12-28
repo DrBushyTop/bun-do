@@ -33,6 +33,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
     var minutes by rememberSaveable { mutableStateOf("") }
     var draft by remember(creation?.id) { mutableStateOf(creation?.draft) }
     var confirmCancel by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     var recording by rememberSaveable { mutableStateOf(false) }
     val keyboard = LocalSoftwareKeyboardController.current
     val focus = LocalFocusManager.current
@@ -49,24 +50,26 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
             AdventureArtwork("dojo-garden")
             Text(stringResource(R.string.guided_pending))
             if (creation?.stage in listOf("APPROVED", "QUEUED")) Button(onClick = onResume, enabled = !busy,
-                modifier = Modifier.testTag("guided-resume")) { Text(stringResource(R.string.guided_resume)) }
+                modifier = Modifier.testTag("guided-resume")) { Text(stringResource(R.string.continue_action)) }
             else Text(stringResource(R.string.guided_other_device))
-            if (remote != null) TextButton(onClick = { confirmCancel = true }, enabled = !busy) { Text(stringResource(R.string.guided_cancel)) }
+            if (remote != null) TextButton(onClick = { confirmCancel = true }, enabled = !busy, danger = true) { Text(stringResource(R.string.guided_cancel)) }
         } else if (draft != null) {
             Text(stringResource(R.string.guided_review_hint))
             OutlinedTextField(draft!!.title, { draft = draft!!.copy(title = it) }, label = { Text(stringResource(R.string.guided_name)) },
                 modifier = Modifier.fillMaxWidth().testTag("guided-name"))
             draft!!.phases.forEachIndexed { index, phase ->
                 fun update(p: GuidedPhase) { draft = draft!!.copy(phases = draft!!.phases.toMutableList().apply { set(index, p) }) }
-                Text(stringResource(if (phase.rootId == null) R.string.guided_new_task else R.string.guided_existing_task), style = MaterialTheme.typography.titleMedium)
+                SectionLabel(stringResource(if (phase.rootId == null) R.string.guided_new_task else R.string.guided_existing_task))
                 if (phase.rootId == null) OutlinedTextField(phase.taskTitle.orEmpty(), { update(phase.copy(taskTitle = it)) },
                     label = { Text(stringResource(R.string.guided_task)) }, modifier = Modifier.fillMaxWidth().testTag("guided-task-$index"))
                 else Text(tasks[phase.rootId]?.optString("title") ?: stringResource(R.string.adventure_source_unavailable))
                 OutlinedTextField(phase.name, { update(phase.copy(name = it)) }, label = { Text(stringResource(R.string.adventure_phase_name)) }, modifier = Modifier.fillMaxWidth())
-                SectionLabel(stringResource(R.string.guided_difficulty))
-                ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
-                    val label = stringResource(R.string.guided_stars, stars)
-                    Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.semantics { contentDescription = label }, phase.stars == stars) } }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    SectionLabel(stringResource(R.string.guided_difficulty))
+                    ChoiceRow(Modifier.selectableGroup()) { (1..3).forEach { stars ->
+                        val label = stringResource(R.string.guided_stars, stars)
+                        Choice(stars.toString(), { update(phase.copy(stars = stars)) }, Modifier.semantics { contentDescription = label }, phase.stars == stars) } }
+                }
                 OutlinedTextField(phase.minutes.takeIf { it > 0 }?.toString().orEmpty(), { update(phase.copy(minutes = it.toIntOrNull() ?: 0)) },
                     label = { Text(stringResource(R.string.adventure_minutes)) }, modifier = Modifier.fillMaxWidth(), singleLine = true)
                 TextButton(onClick = {
@@ -81,7 +84,7 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
             if (!valid) Text(stringResource(R.string.guided_invalid), color = MaterialTheme.colorScheme.error)
             Button(onClick = { focus.clearFocus(); keyboard?.hide(); onApprove(draft!!) }, enabled = !busy && canStart && valid,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("guided-approve")) { Text(stringResource(R.string.guided_approve)) }
-            TextButton(onClick = onDiscard, modifier = Modifier.fillMaxWidth(), enabled = !busy) { Text(stringResource(R.string.guided_discard)) }
+            TextButton(onClick = { confirmDiscard = true }, modifier = Modifier.fillMaxWidth().testTag("guided-discard"), enabled = !busy, danger = true) { Text(stringResource(R.string.guided_discard)) }
         } else {
             val invalidOutcome = outcome.isNotEmpty() && (outcome.isBlank() || outcome.length > 1000 || outcome.any(Char::isISOControl))
             val invalidTime = minutes.isNotEmpty() && minutes.toIntOrNull() !in 1..1440
@@ -103,11 +106,13 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                     SettingChoiceRow(idea, outcome == idea, { outcome = idea }, Modifier.testTag("guided-idea-$index"), enabled = !busy)
                 } }
             }
-            SectionLabel(stringResource(R.string.guided_time))
-            ChoiceRow(Modifier.selectableGroup()) {
-                for (preset in listOf("15", "30", "60", "")) Choice(
-                    if (preset.isEmpty()) stringResource(R.string.guided_no_limit) else stringResource(R.string.guided_minutes_preset, preset),
-                    { minutes = preset }, Modifier.testTag("guided-time-$preset"), minutes == preset)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SectionLabel(stringResource(R.string.guided_time))
+                ChoiceRow(Modifier.selectableGroup()) {
+                    for (preset in listOf("15", "30", "60", "")) Choice(
+                        if (preset.isEmpty()) stringResource(R.string.guided_no_limit) else stringResource(R.string.guided_minutes_preset, preset),
+                        { minutes = preset }, Modifier.testTag("guided-time-$preset"), minutes == preset)
+                }
             }
             OutlinedTextField(minutes, { minutes = it }, label = { Text(stringResource(R.string.guided_custom_minutes)) }, singleLine = true,
                 modifier = Modifier.fillMaxWidth().testTag("guided-time"), isError = invalidTime,
@@ -129,6 +134,8 @@ internal fun GuidedAdventureScreen(creation: GuidedCreation?, remote: JSONObject
                 .joinToString(". ").replace(Regex("\\s+"), " ").trim()
             recording = false
         })
+    if (confirmDiscard) BunDialog(stringResource(R.string.guided_discard), { confirmDiscard = false }, action = stringResource(R.string.guided_discard), danger = true,
+        actionTag = "guided-confirm-discard", onAction = { confirmDiscard = false; onDiscard() }) { Text(stringResource(R.string.voice_discard_confirm)) }
     if (confirmCancel) BunDialog(stringResource(R.string.guided_cancel), { confirmCancel = false }, action = stringResource(R.string.guided_cancel), danger = true,
         actionTag = "guided-confirm-cancel", onAction = { confirmCancel = false; onCancel() }) { Text(stringResource(R.string.guided_cancel_hint)) }
 }

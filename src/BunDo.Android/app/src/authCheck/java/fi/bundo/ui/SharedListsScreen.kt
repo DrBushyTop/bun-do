@@ -71,10 +71,10 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
             catch (_: Exception) { error = "UNAVAILABLE" }
         }
     }
-    fun prepare(value: SavedHouseholdList, mode: String, standing: Boolean = false) {
+    fun prepare(value: SavedHouseholdList, mode: String, standing: Boolean = false, copied: Boolean = false) {
         starters = false
         showPreview = true
-        change(JSONObject().put("list", value.json()).put("mode", mode).put("standing", standing)
+        change(JSONObject().put("list", value.json()).put("mode", mode).put("standing", standing).put("copied", copied)
             .put("version", library?.getString("version") ?: "0")
             .put("selected", JSONArray(value.items.map { true })).toString())
     }
@@ -85,7 +85,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
         refresh()
     }
     if (workspace?.blocked != null) {
-        Text(stringResource(R.string.adventure_unavailable), Modifier.padding(16.dp))
+        Text(stringResource(R.string.shared_access_lost), Modifier.padding(16.dp))
         return
     }
     val currentPreview = preview
@@ -145,7 +145,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
         if (currentPreview != null) {
             SettingsNavigationRow(stringResource(R.string.resume_draft), { showPreview = true },
                 Modifier.testTag("lists-resume"), enabled = !busy)
-            TextButton(onClick = { discard = true }, enabled = !busy && !pending, modifier = Modifier.testTag("lists-discard")) {
+            TextButton(onClick = { discard = true }, enabled = !busy && !pending, danger = true, modifier = Modifier.offset(x = (-10).dp).testTag("lists-discard")) {
                 Text(stringResource(R.string.voice_discard_draft))
             }
         }
@@ -184,13 +184,13 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                         stringResource(R.string.lists_pinned).takeIf { root.optBoolean("listPinned") }).joinToString(" · ").ifEmpty { null },
                     icon = if (root.optBoolean("listPinned")) lineIcon(R.drawable.ic_star) else null, arrow = false)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, root.getString("title"))) }
+                    IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.lists_options, root.getString("title")), { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         val pinned = root.optBoolean("listPinned")
                         MenuAction(if (pinned) R.string.lists_unpin else R.string.lists_pin, if (pinned) R.drawable.ic_star_off else R.drawable.ic_star, "list-pin", enabled) {
                             menu = false; onAction(SharedTaskAction("SetListPinned", root.toString())) }
                         MenuAction(R.string.lists_copy, R.drawable.ic_copy, "list-copy", enabled && currentPreview == null) {
-                            menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "start") }
+                            menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "start", copied = true) }
                         MenuAction(R.string.lists_save, R.drawable.ic_bookmark, "list-save", enabled && !pending && currentPreview == null) {
                             menu = false; prepare(SavedHouseholdList.fromTask(root, tasks), "save") }
                     }
@@ -210,7 +210,7 @@ internal fun SharedListsScreen(repository: SharedRepository, workspace: SharedWo
                     value = stringResource(R.string.lists_pinned).takeIf { value.pinned },
                     icon = if (value.pinned) lineIcon(R.drawable.ic_star) else null, enabled = enabled && currentPreview == null, arrow = false)
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.lists_options, value.title)) }
+                    IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.lists_options, value.title), { menu = true })
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         MenuAction(R.string.lists_edit_saved, R.drawable.ic_pencil, "saved-list-edit", enabled && !busy && !pending && currentPreview == null) {
                             menu = false; prepare(value, "save") }
@@ -263,7 +263,7 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
                 }
             } else if (error != null && error != "LIST_CHANGED") Text(stringResource(R.string.lists_failed), color = MaterialTheme.colorScheme.error)
             if (pending) OutlinedButton(onClick = onRetry, enabled = enabled) { Text(stringResource(R.string.lists_retry_save)) }
-            if (mode != "save") Text(stringResource(R.string.lists_copy_hint))
+            if (draft.optBoolean("copied")) Text(stringResource(R.string.lists_copy_hint))
             OutlinedTextField(value.title, { if (InboxLimits.length(it) <= 160) update(value.copy(title = it)) }, enabled = enabled,
                 label = { Text(stringResource(R.string.lists_name)) }, modifier = Modifier.fillMaxWidth().testTag("list-name"))
             OutlinedTextField(value.notes.orEmpty(), { if (InboxLimits.length(it) <= 4000) update(value.copy(notes = it)) }, enabled = enabled,
@@ -278,7 +278,7 @@ internal fun ListPreview(json: String, enabled: Boolean, error: String?, pending
                     checks.add(to, checks.removeAt(index))
                     update(value.copy(items = items), checks)
                 }
-                val toggleLabel = stringResource(R.string.checklist_toggle, item.title)
+                val toggleLabel = stringResource(R.string.split_select, item.title)
                 var writing by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth().onFocusChanged { writing = it.hasFocus }, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(Modifier.offset(x = (-15).dp), verticalAlignment = Alignment.CenterVertically) {

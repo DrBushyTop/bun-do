@@ -1,27 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="reminders_title">Muistutukset</string>
-    <string name="reminders_approximate">Muistutusten ajankohta on suuntaa antava. Android voi viivästyttää niitä. Jokainen käytössä oleva laite voi muistuttaa.</string>
+    <string name="reminders_approximate">Android voi viivästyttää muistutuksia. Saatat saada saman muistutuksen usealla laitteella.</string>
     <string name="reminders_off">Pois käytöstä</string>
-    <string name="reminders_mine">Omat varaukset ja vapaat tehtävät</string>
+    <string name="reminders_mine">Omat ja vapaat tehtävät</string>
     <string name="reminders_all">Kaikki perheen tehtävät</string>
     <string name="reminders_denied">Ilmoitukset on estetty. Erääntyneet tehtävät näkyvät silti listalla kohdassa Tänään.</string>
     <string name="reminders_system_settings">Avaa ilmoitusasetukset</string>
-    <string name="reminders_time">Kun kellonaikaa ei ole asetettu</string>
-    <string name="reminders_time_hint">Käyttää tehtävän määräajalle tallennettua aikavyöhykettä.</string>
-    <string name="reminders_offline">Ilman verkkoyhteyttä laite voi muistuttaa tehtävästä, jonka toinen on jo tehnyt. Tilanne tarkistetaan synkronoinnin jälkeen.</string>
+    <string name="reminders_time">Muistutusaika, jos tehtävällä on vain päivä</string>
+    <string name="reminders_time_hint">Muistutusaika määräytyy tehtävän aikavyöhykkeen mukaan.</string>
+    <string name="reminders_offline">Ilman verkkoyhteyttä saatat saada muistutuksen jo tehdystä tehtävästä.</string>
     <string name="reminders_failed">Muistutuksia ei voitu tallentaa. Yritä uudelleen.</string>
     <plurals name="reminders_waiting">
         <item quantity="one">%1$d tehtävä odottaa</item>
         <item quantity="other">%1$d tehtävää odottaa</item>
     </plurals>
-    <plurals name="reminders_decide">
-        <item quantity="one">Siirretty %1$d kerran. Valitse päivä tai päästä irti.</item>
-        <item quantity="other">Siirretty %1$d kertaa. Valitse päivä tai päästä irti.</item>
-    </plurals>
-    <string name="reminders_now">Tämän aika on nyt.</string>
     <string name="reminders_done">Valmis</string>
-    <string name="reminders_hour">1 tunti</string>
+    <string name="reminders_hour">Piilota 1 h</string>
     <string name="reminders_pick_day">Valitse päivä</string>
     <string name="reminders_open_link">Avaa %1$s</string>
     <string name="reminders_due">Erääntyneet</string>

@@ -53,7 +53,7 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
                 val dropped = child.optString("lifecycle", "OPEN") == "CANCELLED"
                 val claimant = taskClaimant(child, membership)?.takeIf { !completed && !dropped }
                 Row(Modifier.fillMaxWidth().offset(x = (-15).dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                    TaskCheckbox(completed, stringResource(R.string.checklist_toggle, child.getString("title")), { checked ->
+                    TaskCheckbox(completed, child.getString("title"), { checked ->
                         val other = child.nullableString("claimantId")?.takeIf { it != membership?.optString("me") }
                         val action = SharedTaskAction(if (checked) "CompleteTask" else "ReopenTask", child.toString(), other)
                         if (checked && other != null) confirmation = action else onAction(action)
@@ -76,7 +76,7 @@ internal fun SharedChecklist(task: JSONObject, tasks: Map<String, JSONObject>, m
         if (canAdd && (checklist || offerSplit)) AddRow(stringResource(if (checklist) R.string.checklist_add else R.string.task_split), { if (enabled) onAdd() },
             Modifier.testTag("checklist-add"), icon = if (checklist) R.drawable.ic_plus else R.drawable.ic_list_checks)
     }
-    confirmation?.let { action -> BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_done), enabled = enabled,
+    confirmation?.let { action -> BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_complete), enabled = enabled,
         actionTag = "checklist-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
         Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
     } }
@@ -146,8 +146,7 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
             if (failed || writeFailed) Text(stringResource(R.string.checklist_save_failed), color = MaterialTheme.colorScheme.error)
             // Writing the steps is the page's job. A suggestion is help with it, so it stands below.
             if (canGenerate || splitRequest != null) {
-                SectionLabel(stringResource(R.string.split_generate), Modifier.padding(top = 12.dp))
-                Text(stringResource(R.string.split_online_notice), style = MaterialTheme.typography.bodySmall,
+                Text(stringResource(R.string.split_online_notice), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = instructions, onValueChange = { if (InboxLimits.length(it) <= 2000) change { value -> value.put("instructions", it) } },
                     enabled = !busy && !pending, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("split-instructions"),
@@ -161,7 +160,7 @@ internal fun ChecklistEditor(draft: ChecklistDraft, busy: Boolean, failed: Boole
                     if (pending) OutlinedButton(enabled = !busy, onClick = { onCancel(latest()) }, modifier = buttonModifier.testTag("split-cancel")) {
                         Text(stringResource(R.string.split_cancel), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     } else FilledTonalButton(enabled = !busy, onClick = { onGenerate(latest()) }, modifier = buttonModifier.testTag("split-generate")) {
-                        Text(stringResource(if (splitRequest?.optString("status") == "FAILED") R.string.split_retry else R.string.split_generate),
+                        Text(stringResource(if (splitRequest?.optString("status") == "FAILED") R.string.retry else R.string.split_generate),
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     }
                 }) else dictate(Modifier.heightIn(min = 48.dp))

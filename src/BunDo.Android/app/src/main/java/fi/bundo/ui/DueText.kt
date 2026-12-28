@@ -1,5 +1,6 @@
 package fi.bundo.ui
 
+import android.content.Context
 import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.compose.runtime.Composable
@@ -16,6 +17,7 @@ import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.time.temporal.ChronoUnit
+import java.util.Locale
 import org.json.JSONObject
 
 internal enum class TaskGroup(val title: Int) {
@@ -45,15 +47,17 @@ internal fun dateText(date: LocalDate, today: LocalDate): String {
     }
 }
 
-private fun localPattern(locale: java.util.Locale, skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
+private fun localPattern(locale: Locale, skeleton: String) = DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale)
 
 /** The phone's own clock setting decides between 9:00 AM and 9.00. Without one it is the habit of the app's language. */
-@Composable
-internal fun is24Hour(): Boolean = when (Settings.System.getString(LocalContext.current.contentResolver, Settings.System.TIME_12_24)) {
+private fun is24Hour(context: Context, locale: Locale): Boolean = when (Settings.System.getString(context.contentResolver, Settings.System.TIME_12_24)) {
     "24" -> true
     "12" -> false
-    else -> DateFormat.getBestDateTimePattern(LocalResources.current.configuration.locales[0], "jm").let { 'H' in it || 'k' in it }
+    else -> DateFormat.getBestDateTimePattern(locale, "jm").let { 'H' in it || 'k' in it }
 }
+
+@Composable
+internal fun is24Hour(): Boolean = is24Hour(LocalContext.current, LocalResources.current.configuration.locales[0])
 
 @Composable
 private fun clock() = if (is24Hour()) "Hm" else "hm"
@@ -63,10 +67,13 @@ internal fun timeText(time: LocalTime): String = time.format(localPattern(LocalR
 
 /** When something happened or ends: Dec 28, 9:00 AM. The year appears only when it is not this one. */
 @Composable
-internal fun momentText(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String {
+internal fun momentText(at: Instant, zone: ZoneId = ZoneId.systemDefault()): String =
+    momentText(LocalContext.current, LocalResources.current.configuration.locales[0], at, zone)
+
+internal fun momentText(context: Context, locale: Locale, at: Instant, zone: ZoneId): String {
     val local = at.atZone(zone)
-    val skeleton = (if (local.year == LocalDate.now(zone).year) "dMMM" else "dMMMy") + clock()
-    return local.format(localPattern(LocalResources.current.configuration.locales[0], skeleton))
+    val skeleton = (if (local.year == LocalDate.now(zone).year) "dMMM" else "dMMMy") + if (is24Hour(context, locale)) "Hm" else "hm"
+    return local.format(localPattern(locale, skeleton))
 }
 
 /** Sep 1 – 30. What the two days share is said once. */

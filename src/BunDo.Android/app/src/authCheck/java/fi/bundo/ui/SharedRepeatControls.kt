@@ -12,6 +12,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
+import fi.bundo.data.TaskBrief
 import fi.bundo.data.nullableString
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -46,6 +47,9 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
     var weekday by remember(basis) { mutableIntStateOf(rule?.optInt("weekday", today)?.takeIf { it in 1..7 } ?: today) }
     var title by remember(basis) { mutableStateOf(saved?.optString("title") ?: original.getString("title")) }
     var description by remember(basis) { mutableStateOf(if (saved != null) saved.nullableString("description").orEmpty() else original.nullableString("description").orEmpty()) }
+    // The same fields as a task. The stored text changes only when one of them does.
+    var brief by remember(basis) { mutableStateOf(TaskBrief.parse(description)) }
+    fun change(next: TaskBrief) { brief = next; description = next.compose() }
     val zone = rule?.getString("zoneId") ?: membership?.optString("timeZoneId")?.ifEmpty { null } ?: "Europe/Helsinki"
     val locale = LocalResources.current.configuration.locales[0]
     var picked by remember(task.getString("id")) { mutableStateOf<Pair<String, Int>?>(null) }
@@ -76,15 +80,18 @@ internal fun SharedRepeatControls(task: JSONObject, membership: JSONObject?, ena
             HelpDisclosure(stringResource(R.string.when_repeat_text), Modifier.testTag("repeat-text")) {
                 OutlinedTextField(value = title, onValueChange = { title = it }, enabled = enabled,
                     label = { Text(stringResource(R.string.repeat_title)) }, modifier = Modifier.fillMaxWidth().testTag("repeat-title"))
-                OutlinedTextField(value = description, onValueChange = { description = it }, enabled = enabled,
-                    label = { Text(stringResource(R.string.repeat_description)) }, modifier = Modifier.fillMaxWidth())
+                NextStepField(brief.next, { change(brief.copy(next = it)) }, Modifier.testTag("repeat-next"), enabled)
+                OutlinedTextField(value = brief.why, onValueChange = { change(brief.copy(why = it)) }, enabled = enabled,
+                    label = { Text(stringResource(R.string.task_why)) }, modifier = Modifier.fillMaxWidth().testTag("repeat-why"))
+                LinksField(brief.links, { change(brief.copy(links = it)) }, Modifier.testTag("repeat-links"), enabled)
+                BriefCount(description)
             }
             val notes = listOfNotNull(if (active) stringResource(R.string.repeat_edit_explanation) else null,
                 if (zone != ZoneId.systemDefault().id) stringResource(R.string.repeat_zone, zone) else null)
-            if (notes.isNotEmpty()) Text(notes.joinToString(" "), Modifier.padding(bottom = 8.dp),
+            if (notes.isNotEmpty()) Text(notes.joinToString(" "), Modifier.padding(top = 8.dp),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             failure()
-            ActionPair(secondary = cancel) { modifier -> Button(enabled = enabled && fi.bundo.data.InboxLimits.valid(title, description),
+            ActionPair(Modifier.padding(top = 8.dp), secondary = cancel) { modifier -> Button(enabled = enabled && fi.bundo.data.InboxLimits.valid(title, description),
                 modifier = modifier.testTag("repeat-save"), onClick = {
                     tried = true
                     onSave(displayed, JSONObject().put("frequency", frequency).put("weekday", if (frequency == "WEEKLY") weekday else JSONObject.NULL)

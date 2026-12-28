@@ -31,9 +31,9 @@ import org.json.JSONObject
 
 @Composable
 internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: Map<String, JSONObject>, membership: JSONObject?,
-    onRefresh: () -> Unit, onOpen: (String) -> Unit, onJourney: (() -> Unit)? = null, onAdventure: (() -> Unit)? = null, onQueue: (() -> Unit)? = null, refreshing: Boolean = false, failed: Boolean = false, allowed: Boolean = true) {
+    onRefresh: () -> Unit, onOpen: (String) -> Unit, onJourney: (() -> Unit)? = null, onAdventure: (() -> Unit)? = null, onQueue: (() -> Unit)? = null, refreshing: Boolean = false, failed: Boolean = false, allowed: Boolean = true, unavailable: Int? = null) {
     if (activity) {
-        SharedActivityScreen(progress, tasks, membership, onRefresh, onOpen, refreshing, failed, allowed)
+        SharedActivityScreen(progress, tasks, membership, onRefresh, onOpen, refreshing, failed, allowed, unavailable)
         return
     }
     val snapshot = progress?.let(::JSONObject)
@@ -42,9 +42,9 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
     RefreshPage(refreshLabel, refreshing, allowed, onRefresh, Modifier.testTag("progress-page")) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         RefreshHeading(stringResource(R.string.progress_together), refreshLabel, allowed && !refreshing, onRefresh)
-        if (failed) ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("progress-error"))
+        if (failed && unavailable == null) ConnectionNote(stringResource(R.string.journey_failed), Modifier.testTag("progress-error"))
         if (snapshot == null) {
-            Text(stringResource(R.string.progress_unavailable))
+            if (!failed || unavailable != null) Text(stringResource(unavailable ?: R.string.progress_unavailable))
             if (onAdventure != null) SettingsNavigationRow(stringResource(R.string.adventure_open), onAdventure,
                 Modifier.testTag("adventure-open"), icon = ImageVector.vectorResource(R.drawable.adventure_scroll))
             return@Column
@@ -57,14 +57,14 @@ internal fun SharedProgressScreen(progress: String?, activity: Boolean, tasks: M
                 Choice(stringResource(R.string.progress_week), { month = false }, Modifier.testTag("progress-week"), !month)
                 Choice(stringResource(R.string.progress_month), { month = true }, Modifier.testTag("progress-month"), month)
             }
-            Text(pluralStringResource(R.plurals.progress_completed, stats.getInt(if (month) "monthCount" else "weekCount"), stats.getInt(if (month) "monthCount" else "weekCount")),
+            val completed = stats.getInt(if (month) "monthCount" else "weekCount")
+            Text(if (completed == 0) stringResource(R.string.progress_empty_period) else pluralStringResource(R.plurals.progress_completed, completed, completed),
                 style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("progress-period-count"))
             val buckets = stats.getJSONArray(if (month) "monthWeeks" else "weekDays")
             @Composable fun range(from: String, to: String) = rangeText(LocalDate.parse(from), LocalDate.parse(to))
             Text(range(buckets.getJSONObject(0).getString("start"), buckets.getJSONObject(buckets.length() - 1).getString("end")), Modifier.testTag("progress-range"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val maximum = (0 until buckets.length()).maxOf { buckets.getJSONObject(it).getInt("count") }.coerceAtLeast(1)
-            if (stats.getInt(if (month) "monthCount" else "weekCount") == 0) {
-                Text(stringResource(R.string.progress_empty_period))
+            if (completed == 0) {
                 if (onQueue != null) Button(onClick = onQueue, modifier = Modifier.testTag("progress-go-tasks")) {
                     Text(stringResource(R.string.inbox))
                 }

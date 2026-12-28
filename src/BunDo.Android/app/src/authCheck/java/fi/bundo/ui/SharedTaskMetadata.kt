@@ -25,10 +25,7 @@ internal fun dueDate(due: JSONObject, today: LocalDate): LocalDate = runCatching
 
 /** The task's own next step, or the first open step of a checklist. */
 internal fun sharedNextStep(task: JSONObject, tasks: Map<String, JSONObject>): String =
-    TaskBrief.parse(task.nullableString("description").orEmpty()).next.ifEmpty {
-        if (!task.optBoolean("isChecklist")) "" else SharedChecklistActions.childIds(task).mapNotNull(tasks::get)
-            .firstOrNull { it.isNull("deletion") && it.optString("lifecycle", "OPEN") == "OPEN" }?.getString("title").orEmpty()
-    }
+    TaskBrief.parse(task.nullableString("description").orEmpty()).next.ifEmpty { SharedChecklistActions.nextChild(task, tasks) }
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
@@ -95,8 +92,8 @@ internal fun SharedSnoozePresets(task: JSONObject, membership: JSONObject?, enab
         if (!invalidTime) onAction(SharedTaskAction("SetSnooze", task.toString(), until = due.getString("instant")))
     }
     var day by rememberSaveable { mutableStateOf("") }
-    val chooseTime = rememberTimeChooser { snooze(LocalDate.parse(day), it) }
-    val chooseDate = rememberDateChooser { day = it.toString(); chooseTime(MORNING) }
+    val chooseTime = rememberTimeChooser(R.string.when_hide) { snooze(LocalDate.parse(day), it) }
+    val chooseDate = rememberDateChooser(R.string.when_hide) { day = it.toString(); chooseTime(MORNING) }
     val monday = nextMonday(today)
     ChoiceRow {
         Choice(stringResource(R.string.when_hour), { onAction(SharedTaskAction("SetSnooze", task.toString(), until = Instant.now().plusSeconds(3600).toString())) },

@@ -14,7 +14,6 @@
     <string name="queue_position">Position %1$d of %2$d</string>
     <string name="queue_tools">List options</string>
     <string name="feedback_completed">Task completed</string>
-    <string name="feedback_claimed">You claimed this task</string>
     <string name="account_recovery_details">Saved work and recovery</string>
     <string name="account_diagnostics">Connection details</string>
     <string name="account_recovery_needed">Some saved work could not be opened. Sign in to check what can be recovered.</string>

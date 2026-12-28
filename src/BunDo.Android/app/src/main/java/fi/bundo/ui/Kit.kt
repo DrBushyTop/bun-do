@@ -88,8 +88,9 @@ internal fun OutlinedButton(onClick: () -> Unit, modifier: Modifier = Modifier, 
         border = BorderStroke(1.dp, controlEdge()), contentPadding = ButtonPadding, content = content)
 
 @Composable
-internal fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) =
-    androidx.compose.material3.TextButton(onClick, modifier, enabled, ButtonShape, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), content = content)
+internal fun TextButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, danger: Boolean = false, content: @Composable RowScope.() -> Unit) =
+    androidx.compose.material3.TextButton(onClick, modifier, enabled, ButtonShape, colors = if (!danger) ButtonDefaults.textButtonColors() else
+        ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error), contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp), content = content)
 
 /** The label stands above a quiet box that turns green when it is being written in. */
 @Composable
@@ -239,11 +240,13 @@ internal fun ChoiceRow(modifier: Modifier = Modifier, gap: Dp = 6.dp, content: @
     val columns = if (single) items.size.coerceAtLeast(1) else
         (items.size - 1 downTo 2).firstOrNull { count -> items.size % count != 1 && wanted.all { it <= column(count) } } ?: 1
     val lines = items.indices.chunked(columns)
+    // What does not divide evenly goes a pixel at a time to the first columns, so every row ends at the same edge.
+    val rest = room - space * (columns - 1) - column(columns) * columns
     val placed = arrayOfNulls<Placeable>(items.size)
     val heights = lines.map { line ->
         val spare = (room - space * (line.size - 1) - line.sumOf { wanted[it] }).coerceAtLeast(0)
         line.forEachIndexed { position, index ->
-            val width = if (even) column(columns) else wanted[index] + spare / line.size + if (position < spare % line.size) 1 else 0
+            val width = if (even) column(columns) + (if (position < rest) 1 else 0) else wanted[index] + spare / line.size + if (position < spare % line.size) 1 else 0
             placed[index] = items[index].measure(Constraints(minWidth = width, maxWidth = width))
         }
         line.maxOf { placed[it]!!.height }

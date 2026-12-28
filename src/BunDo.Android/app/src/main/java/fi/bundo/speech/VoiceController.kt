@@ -45,6 +45,8 @@ data class VoiceState(
     val seconds: Int = 0,
     val level: Float = 0f,
     val message: String = "",
+    /** The recording behind a failure is still here and can be exported. */
+    val kept: Boolean = false,
     val saved: SavedRecording? = null,
     val recordings: List<VoiceRecording> = emptyList(),
     val reviewId: String? = null,
@@ -286,7 +288,7 @@ class VoiceController(
                 } else recognize(row.id, revision = revision)
             } catch (error: Exception) {
                 recorder = null
-                withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else store.failed(row.id, "RECORDING_FAILED") }
+                withContext(Dispatchers.IO) { if (discarding) store.delete(row.id) else { store.failed(row.id, "RECORDING_FAILED"); noteKept(row.id) } }
                 throw error
             }
         }
@@ -411,7 +413,7 @@ class VoiceController(
                     is SpeechFailure -> error.code
                     is fi.bundo.data.TranscriptTooLong -> "TOO_LONG"
                     else -> "TRANSCRIPTION_FAILED"
-                }) }
+                }); noteKept(id) }
                 catch (_: CancellationException) { /* Revoked accounts retain interrupted audio for recovery. */ }
             }
             throw error
@@ -421,9 +423,11 @@ class VoiceController(
         }
     }
 
+    private suspend fun noteKept(id: String) { val kept = store.exportable(id); mutable.update { it.copy(kept = kept) } }
+
     private fun start(phase: String, operation: suspend () -> Unit) {
         if (!state.value.loaded || state.value.busy) return
-        mutable.update { it.copy(phase = phase, progress = 0f, seconds = 0, message = "") }
+        mutable.update { it.copy(phase = phase, progress = 0f, seconds = 0, message = "", kept = false) }
         discarding = false
         work = scope.launch {
             try { operation() }
@@ -432,7 +436,7 @@ class VoiceController(
             catch (_: fi.bundo.data.TranscriptTooLong) { mutable.update { it.copy(message = "TOO_LONG") } }
             catch (_: RecordingStorageFull) { mutable.update { it.copy(message = "AUDIO_SPACE") } }
             catch (error: SpeechFailure) { mutable.update { it.copy(message = error.code) } }
-            catch (_: Exception) { mutable.update { it.copy(message = "FAILED") } }
+            catch (_: Exception) { mutable.update { it.copy(message = when (phase) { "INSTALLING" -> "INSTALL_FAILED"; "EXPORTING" -> "EXPORT_FAILED"; else -> "FAILED" }) } }
             catch (_: LinkageError) { mutable.update { it.copy(message = "FAILED") } }
             finally { mutable.update { it.copy(phase = "IDLE", level = 0f, recordingRevision = false) } }
         }

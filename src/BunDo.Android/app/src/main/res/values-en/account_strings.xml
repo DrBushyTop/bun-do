@@ -2,11 +2,10 @@
     <string name="account_inbox">Account inbox</string>
     <string name="account_signed_in">Your account</string>
     <string name="account_anonymous">Not signed in</string>
-    <string name="account_local_notice">Family tasks sync when connected. Tasks in the list on this phone stay here until you choose to import them.</string>
+    <string name="account_local_notice">Family tasks update when you are online. Tasks in the list on this phone stay here until you import them.</string>
     <string name="account_installation_reset">This phone’s sign-in has changed. Sign in again. Some saved files may not open.</string>
-    <string name="account_pending">Saved texts: %1$d · Recordings: %2$d</string>
     <string name="account_operation_failed">The operation failed. Source data is unchanged. Try again.</string>
-    <string name="account_export_warning">Exports contain private text. Choose the destination carefully. Export recordings separately from the voice menu.</string>
+    <string name="account_export_warning">The file contains private text. Choose where to save it carefully. Export recordings separately from Drafts and recordings.</string>
     <string name="account_exported">Text exported. Original data is unchanged.</string>
     <string name="account_export_json">Save recovery file</string>
     <string name="account_export_text">Save readable text</string>
@@ -14,9 +13,10 @@
     <string name="account_import_notice">Selected text is copied into new tasks on this phone. Originals stay unchanged. Sharing them with the family is a separate choice.</string>
     <string name="account_import_selected">Copy to the list on this phone</string>
     <string name="account_delete_sign_out">Delete this account\'s local data and sign out</string>
-    <string name="account_revoke_registration">Revoke previous device registration: %1$d</string>
+    <string name="account_revoke_registration">Use this device instead of device %1$d</string>
     <string name="account_registration_retired">This registration expired or was revoked. Register again to unlock this account. Text on this phone stays available for recovery and is not sent to the family.</string>
     <string name="account_register_again">Create a new device registration</string>
-    <string name="account_cancel">Cancel</string>
     <string name="identity_registration_failed">Device registration failed. If the device limit was reached, choose an old registration to revoke.</string>
+    <string name="account_texts">Saved texts: %1$d</string>
+    <string name="account_recordings">Recordings: %1$d</string>
 </resources>

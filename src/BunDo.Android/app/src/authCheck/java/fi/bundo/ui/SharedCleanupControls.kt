@@ -47,7 +47,7 @@ internal fun SharedCleanupControls(task: JSONObject, enabled: Boolean, onAction:
             Text(stringResource(R.string.cleanup_suggestion), style = MaterialTheme.typography.titleSmall)
             Text(proposal.getString("title"))
             proposal.nullableString("description")?.let { Text(it) }
-            proposal.optJSONObject("due")?.let { Text(stringResource(R.string.detail_due) + ": " + dueLabel(it)) }
+            proposal.optJSONObject("due")?.let { Text(stringResource(R.string.when_due) + ": " + dueLabel(it)) }
             OutlinedButton(enabled = enabled && open, modifier = Modifier.testTag("cleanup-apply"),
                 onClick = { onAction(SharedTaskAction("ApplyCleanup", task.toString())) }) { Text(stringResource(R.string.cleanup_apply)) }
         }

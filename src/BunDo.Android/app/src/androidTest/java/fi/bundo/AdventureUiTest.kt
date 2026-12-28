@@ -136,7 +136,7 @@ class AdventureUiTest {
         assertEquals("accept", action!!.getString("action")); assertEquals(choice, action!!.getString("proposalId"))
         screenshot("adventure-en-preview")
     }
-    @Test fun editAndConfirmedLeaveKeepSourceTasksExplicit() {
+    @Test fun editKeepsSourceTasksExplicit() {
         screen()
         compose.onNodeWithTag("adventure-task-${root.getString("id")}").performScrollTo().assertTextEquals("Shopping list")
         compose.onNodeWithTag("adventure-edit").performScrollTo().performClick()
@@ -144,11 +144,6 @@ class AdventureUiTest {
         compose.onNodeWithTag("adventure-save").performClick()
         assertEquals("edit", action!!.getString("action"))
         assertEquals("Gather supper", action!!.getJSONObject("draft").getJSONArray("phases").getJSONObject(0).getString("name"))
-        compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
-        compose.onNodeWithTag("adventure-leave").performScrollTo().performClick()
-        assertEquals("edit", action!!.getString("action"))
-        compose.onNodeWithTag("adventure-confirm-leave").performClick()
-        assertEquals("leave", action!!.getString("action")); assertTrue(action!!.getBoolean("confirmed"))
     }
     @Test fun finnishDoubleTextKeepsCompletionAndDismissReachable() {
         val complete = adventureTask("Kauppalista", true)

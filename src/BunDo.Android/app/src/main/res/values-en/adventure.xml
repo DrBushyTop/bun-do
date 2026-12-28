@@ -8,7 +8,7 @@
         <item quantity="one">%1$d of %2$d task done</item>
         <item quantity="other">%1$d of %2$d tasks done</item>
     </plurals>
-    <string name="adventure_complete">Adventure complete. A little bow from Bun.</string>
+    <string name="adventure_complete">Adventure complete</string>
     <string name="adventure_failed">Couldn’t connect, or the adventure changed. Check the current choice and try again.</string>
     <string name="adventure_unavailable">Connect to see your family’s adventure.</string>
     <string name="adventure_empty">Plan a small adventure, or add tasks for Bun to work with.</string>
@@ -31,9 +31,7 @@
     <string name="adventure_edit_invalid">Give each phase a name and an estimate of 1–1440 minutes.</string>
     <string name="adventure_no_roots">No tasks left in this adventure. An empty adventure does not count as complete.</string>
     <string name="adventure_no_replacements">No other main tasks are available.</string>
-    <string name="adventure_leave">Leave adventure</string>
-    <string name="adventure_leave_confirm">This ends the adventure for both of you. All tasks stay untouched.</string>
     <string name="adventure_dismiss">Back to suggestions</string>
-    <string name="adventure_task_sync">Task controls will be available after sync.</string>
+    <string name="adventure_task_sync">You can open the task once it updates.</string>
     <string name="artwork_retry">Retry artwork</string>
 </resources>

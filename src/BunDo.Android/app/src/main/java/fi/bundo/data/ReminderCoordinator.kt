@@ -5,9 +5,9 @@ import fi.bundo.reminders.ReminderCandidate
 import fi.bundo.reminders.ReminderMoves
 import fi.bundo.reminders.ReminderPolicy
 import fi.bundo.reminders.ReminderTask
-import org.json.JSONObject
 import java.time.Instant
 import java.time.LocalTime
+import org.json.JSONObject
 
 internal interface ReminderSink {
     /** How many reminders may show at once. */
@@ -121,7 +121,7 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
                 val tasks = projected.values.map { task ->
                     val reminder = fromProjection(state.scope, task, settings.dateOnlyTime, active)
                     revisions.stable(task, reminder.copy(place = if (state.personal) "" else state.name,
-                        moves = moves[reminder.id] ?: 0,
+                        moves = moves[reminder.id] ?: 0, step = SharedChecklistActions.nextChild(task, projected),
                         completable = !task.optBoolean("isChecklist") && (reminder.claimant == null || reminder.claimant == me)))
                 }
                 ReminderPolicy.candidates(tasks, me, settings.allTasks, settings.revision)

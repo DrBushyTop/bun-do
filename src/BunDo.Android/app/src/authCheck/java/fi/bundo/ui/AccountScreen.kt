@@ -98,7 +98,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
             }.collect { audio ->
                 current.lease.check()
                 records = withContext(Dispatchers.IO) { accounts.recovery(current) }
-                recordings = audio.size
+                recordings = withContext(Dispatchers.IO) { audio.count { current.recordings.exportable(it.id) } }
                 ready = true
             }
         } catch (_: Exception) { failure = true }
@@ -130,7 +130,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                 "recovery" -> {
                     Text(stringResource(R.string.account_local_notice), style = MaterialTheme.typography.bodyMedium)
                     if (ready) {
-                        Text(stringResource(R.string.account_pending, records.size, recordings))
+                        savedCounts(records.size, recordings)?.let { Text(it) }
                         if (records.isEmpty()) Text(stringResource(R.string.recovery_empty))
                         else if (importPreview == null) Button(onClick = { importPreview = records; selected = emptySet() }, enabled = !working,
                             modifier = Modifier.fillMaxWidth().testTag("recovery-review")) { Text(stringResource(R.string.recovery_review)) }
@@ -152,7 +152,8 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                                 }
                             }
                         }
-                        Button(enabled = selected.isNotEmpty() && !working && current != null, onClick = {
+                        ActionPair(secondary = { modifier -> OutlinedButton(onClick = { importPreview = null; selected = emptySet() }, enabled = !working, modifier = modifier) {
+                            Text(stringResource(R.string.voice_cancel)) } }) { modifier -> Button(enabled = selected.isNotEmpty() && !working && current != null, onClick = {
                             val owner = current!!
                             scope.launch {
                                 working = true
@@ -162,8 +163,7 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                                 } catch (_: Exception) { failure = true }
                                 finally { working = false }
                             }
-                        }, modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("recovery-copy")) { Text(stringResource(R.string.account_import_selected)) }
-                        TextButton(onClick = { importPreview = null; selected = emptySet() }, enabled = !working, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.account_cancel)) }
+                        }, modifier = modifier.testTag("recovery-copy")) { Text(stringResource(R.string.account_import_selected)) } }
                     }
                     if (exported) Text(stringResource(R.string.account_exported))
                     if (records.isNotEmpty()) HelpDisclosure(stringResource(R.string.recovery_backup), Modifier.testTag("recovery-backup")) {
@@ -239,24 +239,23 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
                             OutlinedButton(enabled = !model.busy && !working && ready,
                                 modifier = Modifier.fillMaxWidth().testTag("account-use-${choice.lowercase()}"), onClick = {
                                     val action = { model.signIn(activity, choice.ifEmpty { null }) }
-                                    if (signedIn) confirm(R.string.account_switch, R.string.account_switch_warning, action = action) else action()
+                                    if (signedIn) confirm(R.string.account_switch, R.string.account_sign_out_warning, action = action) else action()
                                 }) { Text(if (choice.isEmpty()) stringResource(R.string.identity_sign_in) else stringResource(R.string.identity_choose, choice)) }
                         }
                     }
-                    if (signedIn) HelpDisclosure(stringResource(R.string.account_switch)) { signInChoices() } else signInChoices()
-                    if (signedIn) {
-                        OutlinedButton(onClick = { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
-                            enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-sign-out")) { Text(stringResource(R.string.identity_sign_out)) }
+                    if (!signedIn) signInChoices() else Column {
+                        HelpDisclosure(stringResource(R.string.account_switch)) { signInChoices() }
                         HelpDisclosure(stringResource(R.string.account_diagnostics), Modifier.testTag("account-diagnostics")) {
                             Text(stringResource(model.status))
                             if (accounts.unexpectedFiles) Text(stringResource(R.string.account_installation_reset))
                             OutlinedButton(onClick = { model.refresh() }, enabled = !model.busy && !working,
                                 modifier = Modifier.fillMaxWidth().testTag("account-refresh")) { Text(stringResource(R.string.identity_refresh)) }
                         }
-                        TextButton(onClick = { confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) } },
-                            enabled = ready && !working && !model.busy, modifier = Modifier.fillMaxWidth().testTag("account-delete")) {
-                            Text(stringResource(R.string.account_delete_sign_out), color = MaterialTheme.colorScheme.error)
-                        }
+                        SettingsNavigationRow(stringResource(R.string.identity_sign_out), { confirm(R.string.identity_sign_out, R.string.account_sign_out_warning) { model.signOut() } },
+                            Modifier.testTag("account-sign-out"), icon = lineIcon(R.drawable.ic_log_out), enabled = ready && !working && !model.busy, arrow = false)
+                        SettingsNavigationRow(stringResource(R.string.account_delete_sign_out), {
+                            confirm(R.string.account_delete_sign_out, R.string.account_delete_warning, R.string.account_delete_confirm) { model.signOut(delete = true) }
+                        }, Modifier.testTag("account-delete"), icon = lineIcon(R.drawable.ic_trash_2), enabled = ready && !working && !model.busy, arrow = false, danger = true)
                     }
                 }
             }
@@ -284,10 +283,16 @@ fun AccountScreen(accounts: AccountStore, model: SignInModel, onHouseholds: () -
     pendingAction?.let { action ->
         BunDialog(stringResource(action.title), { pendingAction = null }, action = stringResource(action.button), enabled = !model.busy && !working,
             danger = action.title == R.string.account_delete_sign_out, onAction = { pendingAction = null; action.run() }) {
-            Text(stringResource(R.string.account_pending, records.size, recordings))
             Text(stringResource(action.body))
+            savedCounts(records.size, recordings)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
     }
 }
+
+/** What this device holds for the account, without the kinds there are none of. */
+@Composable
+private fun savedCounts(texts: Int, recordings: Int): String? = listOfNotNull(
+    if (texts > 0) stringResource(R.string.account_texts, texts) else null,
+    if (recordings > 0) stringResource(R.string.account_recordings, recordings) else null).joinToString(" · ").ifEmpty { null }
 
 private data class AccountAction(val title: Int, val body: Int, val button: Int, val run: () -> Unit)

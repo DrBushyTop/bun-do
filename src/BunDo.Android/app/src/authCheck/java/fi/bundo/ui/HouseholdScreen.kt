@@ -64,7 +64,8 @@ fun HouseholdScreen(account: AccountData, signIn: SignInModel, onSetup: () -> Un
                         Text(item.name.takeIf { it.isNotBlank() } ?: stringResource(R.string.household_pending))
                     }
                 }
-                if (model.homes.isEmpty()) Text(stringResource(R.string.household_intro))
+                // Nothing is said about families before it is known whether there are any.
+                if (model.homes.isEmpty() && model.failure.isEmpty() && !model.busy) Text(stringResource(R.string.household_intro))
                 SettingsNavigationRow(stringResource(R.string.welcome_setup), onSetup,
                     Modifier.testTag("household-setup"), enabled = !model.busy)
 

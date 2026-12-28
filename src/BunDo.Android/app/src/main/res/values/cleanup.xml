@@ -1,7 +1,7 @@
 <resources>
     <string name="cleanup_request">Siisti teksti tekoälyllä</string>
     <string name="cleanup_retry">Yritä siistimistä uudelleen</string>
-    <string name="cleanup_pending">Tekstin siistiminen odottaa tai on käynnissä. Voit muokata tehtävää.</string>
+    <string name="cleanup_pending">Tekstiä siistitään. Voit jatkaa muokkaamista.</string>
     <string name="cleanup_failed">Tekstin siistiminen ei onnistunut. Yritä uudelleen tai muokkaa itse.</string>
     <string name="cleanup_ready">Tekstiehdotus on valmis vertailtavaksi. Nykyinen tekstisi säilyi.</string>
     <string name="cleanup_cancel">Peru siistiminen</string>

@@ -274,6 +274,16 @@ class NextStepUiTest {
         compose.waitUntil(5_000) { !task(4).isNull("due") }
         compose.onNodeWithTag("due-tomorrow").assertIsSelected()
         compose.onNodeWithTag("due-time").performScrollTo().assertIsDisplayed()
+        // Only a day moves the task. The rest of the sheet leaves it open, also when the date is taken away again.
+        compose.onNodeWithTag("task-urgent").performScrollTo().performClick()
+        compose.waitUntil(5_000) { task(4).getBoolean("urgent") }
+        compose.onNodeWithTag("due-clear").performScrollTo().performClick()
+        compose.waitUntil(5_000) { task(4).isNull("due") }
+        compose.waitForIdle()
+        compose.onNodeWithTag("when-sheet").assertIsDisplayed()
+        compose.onNodeWithTag("due-tomorrow").performScrollTo().performClick()
+        compose.waitUntil(5_000) { !task(4).isNull("due") }
+        compose.waitForIdle()
         // Moving it after that is one tap, as for any dated task.
         compose.onNodeWithTag("due-next-week").performScrollTo().performClick()
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("when-sheet").fetchSemanticsNodes().isEmpty() }
@@ -338,6 +348,39 @@ class NextStepUiTest {
         compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Undo").performClick()
         compose.waitUntil(5_000) { task(1).isNull("snoozedUntil") && runBlocking { repository.moves.first()[ids[1]] == 3 } }
+    }
+
+    @Test fun aMoveCanBeUndoneAndIsThenNotCounted() {
+        fixture()
+        val before = task(1).getJSONObject("due").getString("localDate")
+        open(1)
+        for (day in listOf("due-tomorrow", "due-next-week")) {
+            compose.onNodeWithTag("task-when").performClick()
+            compose.onNodeWithTag(day).performClick()
+            compose.waitUntil(5_000) { runBlocking { repository.moves.first()[ids[1]] == 4 } }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Undo").performClick()
+            compose.waitUntil(5_000) { task(1).getJSONObject("due").getString("localDate") == before && runBlocking { repository.moves.first()[ids[1]] == 3 } }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Undo").fetchSemanticsNodes().isEmpty() }
+        }
+    }
+
+    @Test fun aNextStepOpensItsTaskAndOnlyAMissingOneOpensTheForm() {
+        fixture()
+        fun step(index: Int) {
+            val row = hasAnyAncestor(hasTestTag("queue-row-${ids[index]}"))
+            compose.onNodeWithTag("queue").performScrollToNode(hasTestTag("queue-row-${ids[index]}"))
+            if (compose.onAllNodes(hasTestTag("next-step-box") and row, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
+                compose.onNode(hasText(task(index).getString("title")) and row).performClick()
+            compose.onNode(hasTestTag("next-step-box") and row, useUnmergedTree = true).performScrollTo().performClick()
+        }
+        step(1)
+        compose.onNodeWithTag("task-detail-content").assertIsDisplayed()
+        back()
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("queue").fetchSemanticsNodes().isNotEmpty() }
+        val bare = ids.indices.first { !task(it).getString("description").contains("→") && !task(it).optBoolean("isChecklist") }
+        step(bare)
+        compose.onNodeWithTag("next-step").assertIsDisplayed()
     }
 
     @Test fun anotherDueDateDoesNotDisturbAnUnfinishedEdit() {

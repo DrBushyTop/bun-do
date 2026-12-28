@@ -30,7 +30,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -173,9 +172,7 @@ fun InboxApp(
                         }), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                     },
                     navigationIcon = {
-                        if (!home) IconButton(onClick = back, enabled = !state.working, modifier = Modifier.testTag("back")) {
-                            Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
-                        }
+                        if (!home) BackAction(back, Modifier.testTag("back"), enabled = !state.working)
                     },
                     actions = {
                         if (home) settingsButton()
@@ -298,7 +295,8 @@ private fun Queue(
                         onTap = { if (open == task.id) onOpen(task.id) else openId = task.id },
                         tapLabel = stringResource(if (open == task.id) R.string.task_row_action else R.string.task_open_here),
                         badges = if (state.drafts.none { it.key == task.id }) null else ({ Badge(stringResource(R.string.draft_available)) }),
-                        onNext = { onEdit(task.id, "next") })
+                        // Reading is the common case, so a step that is there opens the task. Only a missing one opens the form.
+                        onNext = { if (nextStep(task).isEmpty()) onEdit(task.id, "next") else onOpen(task.id) })
                 }
             }
         }
@@ -391,32 +389,23 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, canEdit: Boolean,
         )
         if (found) QuickFound(quickDate, quick, zone) { keptDate = readDate }
         }
-        OutlinedTextField(value = brief.next, onValueChange = { change(brief.copy(next = it)) }, enabled = !state.working,
-            label = { Text(stringResource(R.string.task_next)) }, placeholder = { Text(stringResource(R.string.task_next_hint)) },
-            leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) },
-            modifier = Modifier.fillMaxWidth().then(if (focusOn == "next") Modifier.focusRequester(focus) else Modifier).testTag("next-step"))
+        NextStepField(brief.next, { change(brief.copy(next = it)) }, (if (focusOn == "next") Modifier.focusRequester(focus) else Modifier).testTag("next-step"), !state.working)
         OutlinedTextField(
             value = brief.why,
             onValueChange = { change(brief.copy(why = it)) },
             label = { Text(stringResource(R.string.task_why)) },
-            placeholder = { Text(stringResource(R.string.task_why_question)) },
-            minLines = 2,
             enabled = !state.working,
-            isError = InboxLimits.length(draft.description) > InboxLimits.DESCRIPTION,
-            supportingText = fieldCount(draft.description, InboxLimits.DESCRIPTION) ?: { Text(stringResource(R.string.task_why_hint)) },
             modifier = Modifier.fillMaxWidth().then(if (focusOn == "why") Modifier.focusRequester(focus) else Modifier).testTag("description"),
         )
         shownDetails?.let { details ->
             Column {
-                TaskDateFields(R.string.when_due, details, !state.working, read = quickDate != null, onChange = ::changeDetails)
+                TaskDateFields(R.string.when_due, details, !state.working, read = quickDate != null) { next, _ -> changeDetails(next) }
                 if (creating && fi.bundo.data.SharedTaskDetails.expedited(org.json.JSONObject(details))) Text(stringResource(R.string.detail_priority_position),
                     Modifier.testTag("placement-hint"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        OutlinedTextField(value = brief.links, onValueChange = { change(brief.copy(links = it)) }, enabled = !state.working,
-            label = { Text(stringResource(R.string.task_links)) }, placeholder = { Text(stringResource(R.string.task_links_hint)) },
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None),
-            modifier = Modifier.fillMaxWidth().testTag("links"))
+        LinksField(brief.links, { change(brief.copy(links = it)) }, Modifier.testTag("links"), !state.working)
+        BriefCount(description)
     }
     HorizontalDivider()
     val enabled = canEdit && !state.working && InboxLimits.valid(title, description)
@@ -441,8 +430,31 @@ private fun QuickFound(date: java.time.LocalDate?, quick: QuickEntry, zone: java
     }
 }
 
+@Composable
+internal fun NextStepField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    OutlinedTextField(value = value, onValueChange = onChange, enabled = enabled,
+        label = { Text(stringResource(R.string.task_next)) }, placeholder = { Text(stringResource(R.string.task_next_hint)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary) },
+        modifier = modifier.fillMaxWidth())
+
+@Composable
+internal fun LinksField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
+    OutlinedTextField(value = value, onValueChange = onChange, enabled = enabled,
+        label = { Text(stringResource(R.string.task_links)) }, placeholder = { Text(stringResource(R.string.task_links_hint)) },
+        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled = false, capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.None),
+        modifier = modifier.fillMaxWidth())
+
+/** The next step, the reason and the links share one limit. Silent until it is near. */
+@Composable
+internal fun BriefCount(description: String) {
+    val length = InboxLimits.length(description)
+    if (length >= InboxLimits.DESCRIPTION * 0.9) Text(stringResource(R.string.brief_count, length, InboxLimits.DESCRIPTION),
+        Modifier.testTag("brief-count").semantics { liveRegion = LiveRegionMode.Polite }, style = MaterialTheme.typography.bodySmall,
+        color = if (length > InboxLimits.DESCRIPTION) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
 /** Silent until the limit is near. */
-private fun fieldCount(value: String, limit: Int): (@Composable () -> Unit)? {
+internal fun fieldCount(value: String, limit: Int): (@Composable () -> Unit)? {
     val length = InboxLimits.length(value)
     return if (length < limit * 0.9) null else ({
         Text(if (length > limit) stringResource(R.string.too_long, limit) else stringResource(R.string.character_count, length, limit))
@@ -469,9 +481,7 @@ internal fun TaskDetail(
     LaunchedEffect(task.id) { scroll.scrollTo(0) }
     Column(modifier.fillMaxHeight()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                Icon(lineIcon(R.drawable.ic_arrow_left), stringResource(R.string.back))
-            }
+            BackAction(onBack, Modifier.testTag("back"))
             Box(Modifier.weight(1f)) {
                 (if (localOnly) stringResource(R.string.local_only) else place)?.let {
                     Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -498,7 +508,7 @@ internal fun TaskDetail(
                 } else if (canEdit) AddRow(stringResource(R.string.task_add_why), { onEdit("why") }, Modifier.testTag("add-why"))
                 // A checklist without a step of its own shows its steps below, not the first of them twice.
                 if (brief.next.isNotEmpty()) DetailSection(R.string.task_next) {
-                    NextStep(brief.next, onClick = if (canEdit) ({ onEdit("next") }) else null)
+                    NextStep(brief.next)
                 } else if (nextStep.isEmpty() && canEdit) NextStep("", onClick = { onEdit("next") })
                 if (links.isNotEmpty()) DetailSection(R.string.task_links) {
                     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -592,5 +602,5 @@ internal fun QueueEmptyState(onShowAll: (() -> Unit)? = null) {
         }
         return
     }
-    EmptyState(stringResource(R.string.queue_rest), Modifier.testTag("queue-empty"), stringResource(R.string.queue_rest_hint))
+    EmptyState(stringResource(R.string.queue_rest), Modifier.testTag("queue-empty"))
 }

@@ -37,9 +37,7 @@ internal fun RefreshHeading(title: String, refreshLabel: String, enabled: Boolea
         Text(title, style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.weight(1f).offset(x = if (onBack == null) 0.dp else (-4).dp).semantics { heading() })
         Box {
-            IconButton(onClick = { menu = true }, modifier = Modifier.testTag("page-options")) {
-                Icon(lineIcon(R.drawable.ic_ellipsis_vertical), stringResource(R.string.queue_tools))
-            }
+            IconAction(R.drawable.ic_ellipsis_vertical, stringResource(R.string.queue_tools), { menu = true }, Modifier.testTag("page-options"))
             DropdownMenu(menu, { menu = false }) {
                 MenuAction(refreshLabel, R.drawable.ic_refresh_cw, "page-refresh", enabled) { menu = false; onRefresh() }
             }

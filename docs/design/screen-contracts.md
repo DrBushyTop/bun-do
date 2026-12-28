@@ -64,7 +64,9 @@ A deleted task stays on screen with Restore, which also remains available later 
 
 Activity is a dated actor/action list with task links when available. Together shows shared weekly/monthly first-completion counts, lifetime total and milestones, and the current weekly streak. Show zero counts as a normal empty state. No clearance percentage, exact midnight trend, rankings or historical finalization status.
 
-Metric details explain that a root counts once, checklist items do not inflate the total, and offline completions count when accepted by the server. The current unfinished week does not break a streak carried from last week. [Dates and progress](../architecture/dates-recurrence-progress.md) defines boundaries. Present numbers and any charts with accessible text equivalents; avoid guilt or loss notifications.
+An adventure ends in one way: Finish, for the whole family. Its tasks stay as they are.
+
+Metric details explain that a main task counts once and that offline completions count after the phone is back online. The current unfinished week does not break a streak carried from last week. [Dates and progress](../architecture/dates-recurrence-progress.md) defines boundaries. Present numbers and any charts with accessible text equivalents; avoid guilt or loss notifications.
 
 ## Verification and copy
 

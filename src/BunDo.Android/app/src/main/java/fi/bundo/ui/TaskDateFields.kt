@@ -11,9 +11,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import fi.bundo.R
 import fi.bundo.data.SharedTaskDetails
@@ -27,10 +30,10 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import org.json.JSONObject
 
-/** The app's own calendar. Call the result with the day to start from. */
+/** The app's own calendar, headed by what the day is for. Call the result with the day to start from. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun rememberDateChooser(selected: (LocalDate) -> Unit): (LocalDate) -> Unit {
+internal fun rememberDateChooser(title: Int, selected: (LocalDate) -> Unit): (LocalDate) -> Unit {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     open?.let { day ->
         val state = rememberDatePickerState(LocalDate.parse(day).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli())
@@ -41,27 +44,32 @@ internal fun rememberDateChooser(selected: (LocalDate) -> Unit): (LocalDate) -> 
                     it.testTag("date-choose"), state.selectedDateMillis != null) { Text(stringResource(R.string.when_pick)) }
             }
         }) {
-            // The chosen day is marked in the calendar, so it is not said above it as well.
-            DatePicker(state, Modifier.padding(top = 12.dp), title = null, headline = null, showModeToggle = false, colors = colors)
+            // The dialog lays its content on top of itself, so the title needs a column of its own.
+            Column {
+                Text(stringResource(title), Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                // The chosen day is marked in the calendar, so it is not said above it as well.
+                DatePicker(state, Modifier.padding(top = 4.dp), title = null, headline = null, showModeToggle = false, colors = colors)
+            }
         }
     }
     return { open = it.toString() }
 }
 
-/** The app's own clock, in the phone's 12 or 24 hour style. */
+/** The app's own clock, in the phone's 12 or 24 hour style. The two rings of 24 hours run together when text is large, so the time is typed there. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun rememberTimeChooser(selected: (LocalTime) -> Unit): (LocalTime) -> Unit {
+internal fun rememberTimeChooser(title: Int = R.string.when_time, selected: (LocalTime) -> Unit): (LocalTime) -> Unit {
     var open by rememberSaveable { mutableStateOf<String?>(null) }
     val day = is24Hour()
     open?.let { time ->
         val start = LocalTime.parse(time)
         val state = rememberTimePickerState(start.hour, start.minute, day)
-        BunDialog(stringResource(R.string.when_time), { open = null }, action = stringResource(R.string.when_pick), actionTag = "time-choose", closeTag = "time-cancel",
+        BunDialog(stringResource(title), { open = null }, action = stringResource(R.string.when_pick), actionTag = "time-choose", closeTag = "time-cancel",
             onAction = { open = null; selected(LocalTime.of(state.hour, state.minute)) }) {
             Box(Modifier.fillMaxWidth(), Alignment.Center) {
-                TimePicker(state, colors = TimePickerDefaults.colors(timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer))
+                val colors = TimePickerDefaults.colors(timeSelectorSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    timeSelectorSelectedContentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                if (day && LocalDensity.current.fontScale >= 1.5f) TimeInput(state, colors = colors) else TimePicker(state, colors = colors)
             }
         }
     }
@@ -80,7 +88,7 @@ internal fun withDue(details: String, date: LocalDate?, time: LocalTime?): Strin
 /** Today, tomorrow, next Monday or any day, on one line. */
 @Composable
 internal fun DayChips(date: LocalDate?, today: LocalDate, enabled: Boolean, onDay: (LocalDate) -> Unit) {
-    val choose = rememberDateChooser(onDay)
+    val choose = rememberDateChooser(R.string.when_due, onDay)
     val quick = quickDays(today)
     ChoiceRow(Modifier.selectableGroup()) {
         quick.forEach { (tag, day) ->
@@ -110,11 +118,11 @@ internal fun DayHeading(title: Int, date: LocalDate?, today: LocalDate, enabled:
 }
 
 /**
- * Dates are one tap. [onDate] tells the caller a day was chosen, so a sheet can close behind it. A date that was only [read] from
- * the title is taken back where it was found, so the heading does not offer to clear it too.
+ * Dates are one tap. [onChange] also says whether that tap chose a day, so a sheet can close behind it. A date that was only [read]
+ * from the title is taken back where it was found, so the heading does not offer to clear it too.
  */
 @Composable
-internal fun TaskDateFields(title: Int, details: String, enabled: Boolean, read: Boolean = false, onDate: () -> Unit = {}, onChange: (String) -> Unit) {
+internal fun TaskDateFields(title: Int, details: String, enabled: Boolean, read: Boolean = false, onChange: (String, Boolean) -> Unit) {
     val value = JSONObject(details)
     // A stored draft may hold a date the server would refuse. It counts as unset, so another can be chosen.
     val due = value.optJSONObject("due")?.takeIf { runCatching { SharedTaskDetails.normalize(it) }.isSuccess }
@@ -122,17 +130,18 @@ internal fun TaskDateFields(title: Int, details: String, enabled: Boolean, read:
     val today = LocalDate.now(ZoneId.of(zone))
     val date = due?.getString("localDate")?.let(LocalDate::parse)
     val time = due?.optString("localTime")?.takeIf { it != "null" && it.isNotBlank() }?.let(LocalTime::parse)
-    val chooseTime = rememberTimeChooser { onChange(withDue(details, date, it)) }
+    val chooseTime = rememberTimeChooser { onChange(withDue(details, date, it), false) }
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        DayHeading(title, date, today, enabled, if (read) null else ({ onChange(withDue(details, null, null)) }))
-        DayChips(date, today, enabled) { onDate(); onChange(withDue(details, it, time)) }
+        DayHeading(title, date, today, enabled, if (read) null else ({ onChange(withDue(details, null, null), false) }))
+        DayChips(date, today, enabled) { onChange(withDue(details, it, time), true) }
         if (date != null) Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.when_time), Modifier.weight(1f).alpha(if (enabled) 1f else .38f), style = MaterialTheme.typography.bodyLarge)
-            if (time != null) IconAction(R.drawable.ic_x, stringResource(R.string.detail_date_only), { onChange(withDue(details, date, null)) },
-                Modifier.testTag("due-time-clear"), enabled)
             Choice(if (time != null) timeText(time) else stringResource(R.string.detail_add_time), {
                 chooseTime(time ?: LocalTime.of(9, 0))
             }, Modifier.testTag("due-time"), enabled = enabled, inset = 14.dp)
+            // Its cross is drawn 14 dp inside its own edge, which here lines up with the choices above.
+            if (time != null) IconAction(R.drawable.ic_x, stringResource(R.string.detail_date_only), { onChange(withDue(details, date, null), false) },
+                Modifier.offset(x = 14.dp).testTag("due-time-clear"), enabled)
         }
         if (due != null) {
             if (zone != ZoneId.systemDefault().id) Text(zone, style = MaterialTheme.typography.bodySmall)
@@ -141,7 +150,7 @@ internal fun TaskDateFields(title: Int, details: String, enabled: Boolean, read:
                 if (adjustment == "GAP_FORWARD") R.string.detail_gap else R.string.detail_overlap), style = MaterialTheme.typography.bodySmall)
         }
         SettingToggleRow(stringResource(R.string.detail_urgent), value.optBoolean("urgent"), {
-            onChange(JSONObject(details).put("urgent", it).toString())
+            onChange(JSONObject(details).put("urgent", it).toString(), false)
         }, Modifier.testTag("task-urgent"), enabled = enabled)
     }
 }

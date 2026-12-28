@@ -47,7 +47,6 @@ internal fun SharedJourneyScreen(progress: String?, busy: Boolean, failed: Boole
                 Text(stringResource(R.string.journey_loading))
             } else {
                 Text(stringResource(routeName(journey.routeId)), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.journey_at, locationName(journey.locationId, journey.locationIndex)))
                 // At the end of the path there is no next stop to count towards.
                 if (journey.resting) Text(stringResource(R.string.journey_resting), modifier = Modifier.testTag("journey-resting"))
                 else {

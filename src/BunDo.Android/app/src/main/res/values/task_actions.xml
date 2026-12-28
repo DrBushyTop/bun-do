@@ -13,11 +13,11 @@
     <string name="task_former_member">Entinen jäsen</string>
     <string name="task_household_member">Perheenjäsen</string>
     <string name="task_confirm_other">%1$s tekee tätä tehtävää. Merkitäänkö se silti valmiiksi?</string>
-    <string name="task_changed_retry">Tehtävä muuttui tai toiminto ei onnistunut. Tarkista tilanne ja yritä uudelleen.</string>
+    <string name="task_changed_retry">Muutos ei onnistunut. Tarkista tehtävä ja yritä uudelleen.</string>
     <string name="task_active_view">Tehtävät</string>
     <string name="task_history_view">Valmiit ja tarpeettomat</string>
-    <string name="task_claim_conflict">Tehtävän tekijä vaihtui. Tarkista nykyinen tilanne ennen uutta yritystä.</string>
-    <string name="task_state_conflict">Tehtävän tila tai järjestys muuttui. Pyyntöäsi ei tehty uudelleen automaattisesti.</string>
+    <string name="task_claim_conflict">Tehtävän tekijä vaihtui.</string>
+    <string name="task_state_conflict">Tehtävän tila tai järjestys muuttui.</string>
     <string name="visibility_open">Avoin</string>
     <string name="visibility_completed">Valmis</string>
     <string name="visibility_cancelled">Ei tarvita</string>

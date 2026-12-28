@@ -172,7 +172,7 @@ internal fun SharedQueue(
             val assignment = if (personal || filter == "all") null else stringResource(if (filter == "mine") R.string.filter_mine else R.string.filter_unclaimed)
             // The plain list explains itself. Any other view says what it is.
             if (reorder || !defaultView || assignment != null) Text(
-                listOfNotNull(viewLabel, assignment, pluralStringResource(R.plurals.task_count, shown.size, shown.size)).joinToString(" · "),
+                listOfNotNull(viewLabel, assignment, if (shown.isEmpty()) null else pluralStringResource(R.plurals.task_count, shown.size, shown.size)).joinToString(" · "),
                 Modifier.padding(vertical = 6.dp).testTag("queue-summary").semantics { heading() },
                 style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             if (reorder && !compact) Text(stringResource(R.string.reorder_help), style = MaterialTheme.typography.bodySmall)
@@ -291,7 +291,7 @@ internal fun SharedQueue(
         }
     }
     confirmation?.let { action ->
-        BunDialog(complete, { confirmation = null }, action = stringResource(R.string.task_done), enabled = enabled, actionTag = "queue-confirm-complete",
+        BunDialog(complete, { confirmation = null }, action = complete, enabled = enabled, actionTag = "queue-confirm-complete",
             onAction = { confirmation = null; onAction(action) }) {
             Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
         }
@@ -319,8 +319,10 @@ private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONO
     TaskItem(row.title, brief.why, next, links, open, onTap, enabled = true, done = done,
         tapLabel = stringResource(if (group != null && !open) R.string.task_open_here else R.string.task_row_action),
         leading = {
-            if (checklist) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_list_checks), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Only a task that can be finished has something to tick.
+            val deleted = !task.isNull("deletion")
+            if (checklist || deleted) Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                Icon(painterResource(if (deleted) R.drawable.ic_trash_2 else R.drawable.ic_list_checks), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             } else TaskCheckbox(task.optString("lifecycle") == "COMPLETED", stringResource(R.string.task_complete), onComplete?.let { complete -> { _ -> complete() } },
                 Modifier.testTag("queue-complete-${row.id}"))
         },
@@ -344,8 +346,8 @@ private fun QueueTask(row: InboxTask, task: JSONObject, tasks: Map<String, JSONO
             if (claimant != null) memberName(membership, claimant).let { Avatar(it, stringResource(R.string.task_claimed_by, it)) }
         },
         badges = { SharedTaskSummary(task, membership, moves); if (checklist) ChecklistProgress(task, tasks) },
-        // A step borrowed from a checklist is changed on the task's page.
-        onNext = if (!enabled || done || !task.isNull("deletion")) null else if (next.isEmpty() || brief.next.isNotEmpty()) ({ onEdit("next") }) else onOpen,
+        // Reading is the common case, so a step that is there opens the task. Only a missing one opens the form.
+        onNext = if (!enabled || done || !task.isNull("deletion")) null else if (next.isEmpty()) ({ onEdit("next") }) else onOpen,
         actions = {
             val move: @Composable (Modifier) -> Unit = { modifier ->
                 OutlinedButton(onClick = onMove, enabled = enabled, modifier = modifier.testTag("queue-move")) { Text(stringResource(R.string.task_move_when)) }

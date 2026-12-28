@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_sign_in_required">Kirjaudu tiliasetuksista verkkolitterointia varten tai valitse Parakeet puheasetuksista.</string>
-    <string name="voice_online_failed">Puhetta ei saatu tekstiksi. Tarkista yhteys ja äänitä uudelleen.</string>
+    <string name="voice_sign_in_required">Kirjaudu sisään tai lataa puheentunnistus kohdasta Puhe ilman verkkoyhteyttä.</string>
+    <string name="voice_online_failed">Puheentunnistus epäonnistui. Tarkista verkkoyhteys ja yritä uudelleen.</string>
 </resources>

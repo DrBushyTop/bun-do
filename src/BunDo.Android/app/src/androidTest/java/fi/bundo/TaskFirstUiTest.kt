@@ -158,14 +158,14 @@ class TaskFirstUiTest {
         screenshot("signout-confirmation-$language")
         compose.onNodeWithText(renderedResources.getString(R.string.account_sign_out_warning), substring = true).assertIsDisplayed()
         compose.onNodeWithText(renderedResources.getString(R.string.account_delete_warning), substring = true).assertDoesNotExist()
-        compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).performClick()
+        compose.onNodeWithText(renderedResources.getString(R.string.voice_cancel)).performClick()
         compose.onNodeWithTag("account-delete").performScrollTo().performClick()
         val confirmBounds = compose.onNodeWithText(renderedResources.getString(R.string.account_delete_confirm)).fetchSemanticsNode().boundsInRoot
-        val cancelBounds = compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).fetchSemanticsNode().boundsInRoot
+        val cancelBounds = compose.onNodeWithText(renderedResources.getString(R.string.voice_cancel)).fetchSemanticsNode().boundsInRoot
         assertTrue("Confirmation and cancel must not overlap", !confirmBounds.overlaps(cancelBounds))
         screenshot("delete-confirmation-$language")
         compose.onNode(hasText(renderedResources.getString(R.string.account_delete_warning), substring = true) and hasAnyAncestor(isDialog())).assertIsDisplayed()
-        compose.onNodeWithText(renderedResources.getString(R.string.account_cancel)).performClick()
+        compose.onNodeWithText(renderedResources.getString(R.string.voice_cancel)).performClick()
         assertNotNull(app.accounts.active.value?.identity)
     }
 

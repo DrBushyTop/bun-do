@@ -15,7 +15,7 @@
     <string name="household_member">Member %1$s</string>
     <string name="household_remove">Remove member</string>
     <string name="household_transfer">Make owner</string>
-    <string name="household_remove_warning">Remove this member? They will lose access when their device next connects. Offline devices may still show previously downloaded tasks.</string>
+    <string name="household_remove_warning">Remove this member? They lose access when their device next connects. Until then it may still show tasks it has downloaded.</string>
     <string name="household_transfer_warning">Make this member the owner? You will remain a member but can no longer manage invitations or membership.</string>
     <string name="household_invite">Invite someone</string>
     <string name="household_share">Share invitation</string>
@@ -33,7 +33,7 @@
     <string name="household_cancel_invitation">Cancel invitation</string>
     <string name="household_delete">Delete for everyone</string>
     <string name="household_leave">Leave the family list</string>
-    <string name="household_delete_warning">Delete the family list for everyone? Everyone loses access immediately. Unsynced work on other devices may be lost. Export anything you need before continuing. It can be recovered for 30 days.</string>
+    <string name="household_delete_warning">Delete the family list for everyone? Everyone loses access immediately. Changes other devices haven\'t sent yet may be lost. Export anything you need first. The list can be recovered for 30 days.</string>
     <string name="household_deleted">This family list was deleted. Access is closed. It can be recovered for 30 days.</string>
     <string name="household_leave_warning">Leave the family list? You will lose access to shared tasks. Save any unsent text you need before continuing.</string>
     <string name="household_invalid_link">That invitation link is not valid. Ask for a new link.</string>

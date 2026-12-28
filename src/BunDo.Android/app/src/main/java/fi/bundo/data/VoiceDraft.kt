@@ -1,8 +1,8 @@
 package fi.bundo.data
 
+import java.time.LocalDate
 import org.json.JSONArray
 import org.json.JSONObject
-import java.time.LocalDate
 
 /** Durable review text. No shared task exists until the user accepts this draft. */
 data class VoiceDraft(val transcript: String, val title: String, val description: String = "", val items: List<String> = emptyList(), val revisionInstruction: String = "",
@@ -32,7 +32,8 @@ data class VoiceDraft(val transcript: String, val title: String, val description
             dueDate = if (renamed) null else dueDate ?: due(spoken).ifEmpty { null })
     }
     private fun QuickEntry.iso() = listOfNotNull(date, time).joinToString("T")
-    val valid: Boolean get() = InboxLimits.valid(title, description) && (items.isEmpty() || SharedSplitPreview.valid(items))
+    val valid: Boolean get() = InboxLimits.valid(title, description) && itemsValid
+    val itemsValid: Boolean get() = items.isEmpty() || SharedSplitPreview.valid(items)
     fun json(): String = JSONObject().put("transcript", transcript).put("title", title)
         .put("description", description).put("items", JSONArray(items)).put("revisionInstruction", revisionInstruction)
         .apply { if (dueDate != null) put("dueDate", dueDate) }.toString()

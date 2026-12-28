@@ -50,8 +50,8 @@ internal fun SharedHouseholdNavigation(selected: String, rail: Boolean = false, 
     val surface = MaterialTheme.colorScheme.surface
     val labels = destinations.map { stringResource(it.second) }
     val width = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() }
-    // The bar keeps 4 dp at both sides and 8 dp between its items.
-    val scale = labelScale(labels, if (rail) 76.dp else (width - 32.dp) / 4)
+    // The bar keeps 4 dp at both sides and 8 dp between its items, and labels as large as fits still need air between them.
+    val scale = labelScale(labels, if (rail) 76.dp else (width - 32.dp) / 4 - 8.dp)
     if (rail) NavigationRail(Modifier.fillMaxHeight(), containerColor = surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
         destinations.forEachIndexed { index, (id, _, icon) -> NavigationRailItem(selected = selected == id, onClick = { onSelect(id) },
             modifier = Modifier.testTag("household-$id"), icon = { Icon(painterResource(icon), null, Modifier.size(20.dp)) }, label = { Label(labels[index], scale) }) }

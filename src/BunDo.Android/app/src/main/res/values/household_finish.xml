@@ -1,5 +1,5 @@
 <resources>
-    <string name="speak_task">Puhu tehtävä</string>
+    <string name="speak_task">Sanele tehtävä</string>
     <string name="voice_saved_elsewhere">Tallennettu äänityksen alkuperäiseen kohteeseen. Avaa se siellä, jos haluat tarkastella tai muokata sitä.</string>
     <string name="dismiss_confirmation">Sulje vahvistus</string>
     <string name="decorative_motion">Animaatiot</string>
@@ -14,7 +14,6 @@
     <string name="queue_position">Paikka %1$d / %2$d</string>
     <string name="queue_tools">Listan valinnat</string>
     <string name="feedback_completed">Tehtävä valmis</string>
-    <string name="feedback_claimed">Otit tehtävän itsellesi</string>
     <string name="account_recovery_details">Tallennetut työt ja palautus</string>
     <string name="account_diagnostics">Yhteyden tiedot</string>
     <string name="account_recovery_needed">Osaa tallennetuista töistä ei voitu avata. Kirjaudu tarkistamaan, mitä voidaan palauttaa.</string>

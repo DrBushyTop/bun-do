@@ -166,7 +166,7 @@ internal fun SharedTaskControls(task: JSONObject, ordered: List<JSONObject>, mem
         else -> Unit
     }
     confirmation?.let { action ->
-        BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_done), enabled = canAct,
+        BunDialog(stringResource(R.string.task_complete), { confirmation = null }, action = stringResource(R.string.task_complete), enabled = canAct,
             actionTag = "task-confirm-complete", onAction = { confirmation = null; onAction(action) }) {
             Text(stringResource(R.string.task_confirm_other, memberName(membership, action.confirmedClaimant)))
         }

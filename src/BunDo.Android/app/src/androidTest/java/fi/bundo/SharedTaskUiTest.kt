@@ -231,7 +231,7 @@ class SharedTaskUiTest {
 
     @Test fun finnishListKeepsCaptureAndTasksWithinReach() {
         fixture("fi", "light", fontScale = 1f)
-        compose.onNodeWithTag("voice").assertContentDescriptionContains("Puhu tehtävä")
+        compose.onNodeWithTag("voice").assertContentDescriptionContains("Sanele tehtävä")
         compose.onNodeWithTag("capture").assertIsDisplayed()
         compose.onNodeWithText("Vie paperit kierrätykseen").assertIsDisplayed()
         screenshot("walkthrough-fi-list.png")
@@ -289,7 +289,7 @@ class SharedTaskUiTest {
         runBlocking { repository.commit(repository.draft(id).copy(description = "Offline edit")) }
         compose.openTask("Vie paperit kierrätykseen")
         compose.waitUntil(5_000) { compose.onAllNodesWithTag("task-last-change").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag("task-last-change").assertTextContains("not synced yet", substring = true)
+        compose.onNodeWithTag("task-last-change").assertTextContains("change on this device only", substring = true)
         runBlocking {
             val row = data.database.shared().task(state.scope, id)!!
             val task = JSONObject(row.snapshot)
@@ -553,7 +553,7 @@ class SharedTaskUiTest {
             data.database.shared().saveProjection(SharedProjection(state.scope, row.id, changed.toString()))
         }
         compose.onNodeWithTag("task-confirm-complete").performClick()
-        compose.onNodeWithText("The task changed or the action did not finish. Check its current state and try again.").assertIsDisplayed()
+        compose.onNodeWithText("Couldn't make that change. Check the task and try again.").assertIsDisplayed()
         assertTrue(runBlocking { data.database.shared().intents(state.scope).isEmpty() })
         menu("more")
         compose.onNodeWithTag("task-later").performClick()

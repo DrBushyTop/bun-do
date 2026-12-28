@@ -1,12 +1,12 @@
 package fi.bundo.data
 
 import androidx.room.withTransaction
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.combine
-import org.json.JSONObject
-import org.json.JSONArray
 import fi.bundo.reminders.ReminderMoves
 import java.util.UUID
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import org.json.JSONArray
+import org.json.JSONObject
 
 data class SharedRequest(val worker: String, val workspace: SharedWorkspace, val envelope: String?)
 data class ChecklistDraft(val taskId: String, val title: String, val text: String, val details: String? = null)
@@ -139,6 +139,17 @@ class SharedRepository(
             if (before.optBoolean("urgent") != next.optBoolean("urgent")) latest.put("urgent", next.optBoolean("urgent"))
             commitInTransaction(EditorDraft(id, task.getString("title"), task.nullableString("description").orEmpty(), details = latest.toString()),
                 removeDraft = false, currentBasis = basis)
+        }
+    }
+
+    /** Puts back the deadline a move replaced, unless it has been changed again since. Neither the move nor taking it back counts as a delay. */
+    suspend fun undoDue(id: String, moved: String, before: String) {
+        changeDue(id, moved, before)
+        fun due(details: String) = JSONObject(details).optJSONObject("due")
+        lease.access {
+            repeat(listOf(due(before) to moved, due(moved) to before).count { (old, next) -> SharedTaskDetails.postponed(old, next) }) {
+                database.reminders().forgetLastMove(ReminderMoves.task(scope, id)) }
+            lease.check()
         }
     }
 

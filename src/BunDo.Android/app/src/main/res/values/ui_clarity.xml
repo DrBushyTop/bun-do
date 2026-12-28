@@ -11,12 +11,11 @@
     <string name="voice_audio_short">Kun asetus on pois, ääni poistetaan tekstiksi muuntamisen tai epäonnistumisen jälkeen.</string>
     <string name="voice_privacy_details">Tietosuoja ja tallennustila</string>
     <string name="account_switch">Vaihda tiliä</string>
-    <string name="account_switch_warning">Tallennetut työt jäävät tämän tilin suojaan. Saat ne käyttöön kirjautumalla samalle tilille. Tallenna ensin palautustiedosto, jos tarvitset erillisen kopion.</string>
-    <string name="account_sign_out_warning">Tallennetut työt jäävät laitteelle tämän tilin suojaan. Jatka kirjautumalla samalle tilille. Tallenna ensin palautustiedosto, jos tarvitset erillisen kopion.</string>
-    <string name="account_delete_warning">Poistaa tältä laitteelta pysyvästi tilin paikalliset tehtävät, luonnokset ja äänitykset, myös vielä synkronoimattomat työt. Jo synkronoidut yhteiset tehtävät jäävät perheelle. Tallenna palautustiedosto ennen poistoa, jos tarvitset paikalliset kopiot. Poistoa ei voi kumota.</string>
+    <string name="account_sign_out_warning">Tiedot säilyvät tällä laitteella. Saat ne käyttöön kirjautumalla samalle tilille. Jos tarvitset kopion, tallenna tekstit palautustiedostoon ja vie äänitykset erikseen.</string>
+    <string name="account_delete_warning">Tämän tilin tehtävät, luonnokset ja äänitykset poistetaan tältä laitteelta. Menetät myös lähettämättömät muutokset. Perheen jo saamat tehtävät säilyvät. Tallenna tarvitsemasi tekstit palautustiedostoon ja vie äänitykset erikseen. Poistoa ei voi kumota.</string>
     <string name="account_registration_warning">Yhdistää laitteen uudelleen. Tallennetun tekstin voi palauttaa. Vanhoja toimintoja ei lähetetä perheelle automaattisesti.</string>
     <string name="account_revoke_title">Katkaise vanhan laitteen yhteys</string>
-    <string name="account_revoke_warning">Valittu vanha laite ei voi enää lähettää muutoksia. Ota talteen sen synkronoimattomat työt ennen jatkamista.</string>
+    <string name="account_revoke_warning">Vanha laite ei voi enää lähettää muutoksia. Ota sen lähettämättömät muutokset talteen ennen kuin jatkat.</string>
     <string name="recovery_empty">Täällä ei ole palautettavaa tekstiä.</string>
     <string name="recovery_review">Tarkista tallennettu teksti</string>
     <string name="recovery_backup">Tallenna palautustiedosto</string>
@@ -30,7 +29,7 @@
     <string name="adventure_how_body">Bun voi ehdottaa seikkailuja vähintään kolmesta sopivasta päätehtävästä. Voit myös suunnitella jotain uutta. Tarkistat suunnitelman ennen perheen yhteisen seikkailun aloittamista.</string>
     <string name="guided_no_limit">Ei aikarajaa</string>
     <string name="guided_minutes_preset">%1$s min</string>
-    <string name="progress_empty_period">Tällä jaksolla ei ole vielä valmistuneita tehtäviä. Valmis tehtävä lasketaan mukaan synkronoinnin jälkeen.</string>
+    <string name="progress_empty_period">Tällä jaksolla ei ole vielä valmiita tehtäviä.</string>
     <string name="progress_how">Näin tehtävät lasketaan</string>
     <string name="journey_how">Näin matka etenee</string>
     <string name="account_delete_confirm">Poista ja kirjaudu ulos</string>

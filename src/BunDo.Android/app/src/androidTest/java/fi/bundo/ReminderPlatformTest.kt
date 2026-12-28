@@ -8,13 +8,13 @@ import androidx.test.platform.app.InstrumentationRegistry
 import fi.bundo.data.*
 import fi.bundo.identity.ValidatedIdentity
 import fi.bundo.reminders.*
-import kotlinx.coroutines.runBlocking
+import java.time.Instant
+import java.util.UUID
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
-import java.time.Instant
-import java.util.UUID
 
 @RunWith(AndroidJUnit4::class)
 class ReminderPlatformTest {
@@ -61,8 +61,9 @@ class ReminderPlatformTest {
                 assertNotNull(notification.deleteIntent) // How the app learns that a reminder was swiped away.
                 if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(notification.actions.first().isAuthenticationRequired)
             }
-            val moved = reminders.filter { it.extras.getCharSequence(Notification.EXTRA_TEXT)!!.contains("3") }
-            assertEquals(5, moved.size)
+            // What to do shows while the reminder is closed, however often the task has moved. The count waits below the reason.
+            assertTrue(reminders.all { it.extras.getCharSequence(Notification.EXTRA_TEXT).toString() == "→ Ring them" })
+            assertEquals(5, reminders.count { it.extras.getCharSequence(Notification.EXTRA_BIG_TEXT)!!.lines().last().contains("3") })
             sink.remove(candidates.take(7).map { it.key }.toSet(), 1)
             showing(manager, "reminders:$name", 2) // The last reminder and the group it belongs to.
             assertTrue(manager.activeNotifications.any { it.tag == "reminders:$name" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 })
