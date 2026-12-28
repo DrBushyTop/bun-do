@@ -306,7 +306,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                             "CompleteTask" -> repository.undoCompletion(taskId, sequence)
                             // These two have plain opposites, applied to the task as it is now.
                             else -> repository.taskStates.first().find { it.getString("id") == taskId }?.let {
-                                if (action.kind == "CancelTask") repository.act("ReopenTask", it.toString()) else repository.undoSnooze(it.toString())
+                                if (action.kind == "CancelTask") repository.act("ReopenTask", it.toString()) else repository.undoSnooze(it.toString(), JSONObject(action.displayed).nullableString("snoozedUntil"))
                             }
                         }
                         SharedSyncWorker.request(context, data)
@@ -314,6 +314,14 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                 }
             }
         }
+    }
+    fun changeRepeat(displayed: String, blueprint: String?) = run {
+        repository.changeRepeat(displayed, blueprint) {
+            (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
+                SharedRepeatSetup.checkConnection(context, repository, token)
+            }
+        }
+        SharedSyncWorker.request(context, data)
     }
     LaunchedEffect(checklistId) {
         try { checklistDraft = checklistId?.let { repository.checklistDraft(it) } }
@@ -405,6 +413,10 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
             if (section == TaskDetailSection.HISTORY) SharedTaskHistory(task, membership, current?.progress?.takeIf { current?.blocked == null })
             SharedTaskControls(task, taskStates, membership, ready, failed, { action -> closeMenu(); act(action) }, section,
                 moves = moves[id] ?: 0, onWhen = { whenId = id }, onSplit = { checklistId = id }, onOpen = onOpen)
+            // An open task stops repeating in the When sheet, which a finished one does not have.
+            if (section == TaskDetailSection.MENU && task.isNull("parentId") && task.isNull("deletion") && !task.optBoolean("repeatPending") &&
+                task.optString("lifecycle", "OPEN") != "OPEN" && task.optJSONObject("repeat")?.optBoolean("active") == true)
+                MenuAction(R.string.repeat_stop, R.drawable.ic_repeat, "repeat-stop", ready) { closeMenu(); changeRepeat(task.toString(), null) }
             if (section == TaskDetailSection.MENU && task.isNull("parentId") && task.isNull("deletion") &&
                 task.optJSONObject("creation")?.optString("actorId") == membership?.optString("me")) {
                 MenuAction(if (selected.personal) R.string.visibility_share else R.string.visibility_make_private,
@@ -476,11 +488,12 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
         }
     }) })
     whenId?.let { id -> byId[id] }?.takeIf { it.isNull("deletion") && current?.blocked == null }?.let { task ->
-        SharedWhenSheet(task, SharedTaskDetails.values(task, current ?: selected).toString(), membership,
+        val shown = SharedTaskDetails.values(task, current ?: selected).toString()
+        SharedWhenSheet(task, shown, membership,
             !busy && recovery == null, onDetails = { details, chosen ->
                 if (chosen) whenId = null
                 run {
-                    repository.changeDue(task.getString("id"), details)
+                    repository.changeDue(task.getString("id"), shown, details)
                     SharedSyncWorker.request(context, data)
                     if (chosen) scope.launch {
                         val due = JSONObject(details).getJSONObject("due")
@@ -489,17 +502,7 @@ fun SharedWorkspaceScreen(data: AccountData, selected: SharedWorkspace, appearan
                         snackbar.showSnackbar(resources.getString(R.string.when_moved, movedTo(resources, due)), withDismissAction = true)
                     }
                 }
-            }, onAction = { whenId = null; act(it) }, onRepeat = { displayed, blueprint ->
-                whenId = null
-                run {
-                    repository.changeRepeat(displayed, blueprint) {
-                        (context.applicationContext as BunDoApplication).withAccountToken(data) { token ->
-                            SharedRepeatSetup.checkConnection(context, repository, token)
-                        }
-                    }
-                    SharedSyncWorker.request(context, data)
-                }
-            }, onDismiss = { whenId = null })
+            }, onAction = { whenId = null; act(it) }, onRepeat = { displayed, blueprint -> whenId = null; changeRepeat(displayed, blueprint) }, onDismiss = { whenId = null })
     }
     if (pendingVisibility.isNotEmpty()) AlertDialog(onDismissRequest = { if (!busy) pendingVisibility = emptyList() },
         title = { Text(stringResource(R.string.visibility_pending_title)) },

@@ -98,7 +98,9 @@ class InboxViewModel(private val repository: TaskEditorRepository, private val s
 
     fun change(title: String, description: String) {
         if (state.value.working) return
-        val draft = state.value.editor?.copy(title = title, description = description) ?: return
+        // The title's own time tells which day "tomorrow" was typed on, also after the draft is reopened.
+        val draft = state.value.editor?.let { it.copy(title = title, description = description,
+            savedAt = if (title == it.title) it.savedAt else System.currentTimeMillis()) } ?: return
         mutableState.update { it.copy(editor = draft, draftSaved = false, writeFailed = false) }
         persist(draft)
     }

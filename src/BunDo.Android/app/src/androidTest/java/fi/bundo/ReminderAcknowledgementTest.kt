@@ -22,6 +22,7 @@ class ReminderAcknowledgementTest {
         var posts = 0
         override fun permitted() = true
         override fun cancel() {}
+        override fun showing(keys: Set<String>) = keys
         override fun remove(keys: Set<String>, waiting: Int) {}
         override fun schedule(at: Instant?) {}
         override fun post(candidates: List<ReminderCandidate>, waiting: Int, silent: Boolean): Set<String> {

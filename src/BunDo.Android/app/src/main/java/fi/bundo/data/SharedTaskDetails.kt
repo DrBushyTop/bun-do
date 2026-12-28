@@ -41,7 +41,7 @@ internal object SharedTaskDetails {
         .put("householdZone", zone(state))
     fun expedited(details: JSONObject, now: Instant = Instant.now()): Boolean {
         if (details.optBoolean("urgent")) return true
-        val due = details.optJSONObject("due")?.let(::normalize) ?: return false
+        val due = details.optJSONObject("due")?.let { runCatching { normalize(it) }.getOrNull() } ?: return false
         val zone = ZoneId.of(details.optString("householdZone", "Europe/Helsinki"))
         val date = if (due.getString("kind") == "DATE_ONLY") LocalDate.parse(due.getString("localDate"))
             else Instant.parse(due.getString("instant")).atZone(zone).toLocalDate()

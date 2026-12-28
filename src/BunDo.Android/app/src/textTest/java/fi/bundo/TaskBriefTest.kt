@@ -3,6 +3,7 @@ package fi.bundo
 import fi.bundo.data.QuickEntry
 import fi.bundo.data.TaskBrief
 import fi.bundo.data.TaskLink
+import fi.bundo.data.VoiceDraft
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -31,6 +32,14 @@ class TaskBriefTest {
             TaskBrief(" Why \n", " One\n two ", "github.com/o/r/pull/2\n\nhttps://github.com/o/r/pull/2\nAB#12").compose())
     }
 
+    @Test fun closingMarksBelongToTheAddressOnlyWhenItOpenedThem() {
+        fun links(text: String) = TaskBrief.linksIn(text).map { it.url }
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Helsinki_(disambiguation)"), links("Read https://en.wikipedia.org/wiki/Helsinki_(disambiguation)."))
+        assertEquals(listOf("https://example.com/a"), links("Read this (https://example.com/a)."))
+        assertEquals("Read this", TaskBrief.withoutLinks("Read this (https://example.com/a)"))
+        assertEquals("https://www.example.com", TaskBrief.parse(TaskBrief(links = "www.example.com").compose()).links)
+    }
+
     @Test fun linksAreNamedTheWayPeopleSayThem() {
         fun check(url: String, label: String, kind: TaskLink.Kind) {
             assertEquals(label, TaskLink(url).label); assertEquals(kind, TaskLink(url).kind)
@@ -43,6 +52,31 @@ class TaskBriefTest {
         check("https://team.atlassian.net/browse/WEB-7", "WEB-7", TaskLink.Kind.TICKET)
         check("https://www.example.com?a=1", "example.com", TaskLink.Kind.PAGE)
         check("https://github.com@evil.example/o/r/pull/1", "evil.example", TaskLink.Kind.PAGE)
+    }
+}
+
+class SpokenTaskTest {
+    private val spoken = LocalDate.of(2026, 12, 28)
+    @Test fun aSpokenDayCountsFromTheDayItWasSaid() {
+        val draft = VoiceDraft("Call mum tomorrow", "Call mum tomorrow")
+        assertEquals("2026-12-29", draft.due(spoken))
+        assertEquals("Call mum" to "2026-12-29", draft.withDue(spoken).let { it.title to it.dueDate })
+    }
+
+    @Test fun aLinkInASpokenTitleMovesBesideIt() {
+        val saved = VoiceDraft("", "Check https://a.example/t/1 tomorrow", "Because").withDue(spoken)
+        assertEquals("Check", saved.title)
+        assertEquals(TaskBrief("Because", "", "https://a.example/t/1"), TaskBrief.parse(saved.description))
+    }
+
+    @Test fun aRevisionKeepsTheDayUnlessItNamesAnother() {
+        val draft = VoiceDraft("Remember to call mum tomorrow because of the cake", "Call mum tomorrow")
+        fun revised(title: String, from: VoiceDraft = draft) = from.revised(from.copy(title = title), "Shorter", spoken).withDue(spoken)
+        assertEquals("Call mum" to "2026-12-29", revised("Call mum").let { it.title to it.dueDate })
+        assertEquals("Call mum" to "2026-12-29", revised("Call mum tomorrow").let { it.title to it.dueDate })
+        assertEquals("Call mum" to "2027-01-01", revised("Call mum on Friday").let { it.title to it.dueDate })
+        assertEquals("", revised("Call mum", draft.copy(dueDate = "")).dueDate)
+        assertEquals("2027-01-05", revised("Call mum", draft.copy(dueDate = "2027-01-05")).dueDate)
     }
 }
 
@@ -63,6 +97,12 @@ class QuickEntryTest {
         check("Send slides on 3 Jan", "Send slides", "2027-01-03")
         check("Send slides Dec 30", "Send slides", "2026-12-30")
         check("Send slides in 2 weeks", "Send slides", "2027-01-11")
+        check("Dentist tomorrow 10", "Dentist", "2026-12-29", "10:00")
+        check("Dentist friday 10:30", "Dentist", "2027-01-01", "10:30")
+        check("Dentist at 10 tomorrow", "Dentist", "2026-12-29", "10:00")
+        check("Hammaslääkäri huomenna 10", "Hammaslääkäri", "2026-12-29", "10:00")
+        check("Hammaslääkäri klo 9.15 huomenna", "Hammaslääkäri", "2026-12-29", "09:15")
+        check("iPhone repair tomorrow", "iPhone repair", "2026-12-29")
         check("Vie paperit huomenna klo 9", "Vie paperit", "2026-12-29", "09:00")
         check("Vie paperit perjantaihin mennessä", "Vie paperit", "2027-01-01")
         check("Vie paperit keskiviikkoon mennessä", "Vie paperit", "2026-12-30")
@@ -79,7 +119,7 @@ class QuickEntryTest {
     }
 
     @Test fun namesAndImpossibleDatesAreLeftAlone() {
-        for (text in listOf("Friday report", "Write the Friday report", "Tomorrow", "Upgrade to 1.13.", "Pay 31.2.",
+        for (text in listOf("Upgrade the server to 8.1.1234", "Compare with 2026-12-27", "Find the bill of 3.1.2020", "Meet at 9 tomorrow at 10", "Pay next week 10", "Friday report", "Write the Friday report", "Tomorrow", "Upgrade to 1.13.", "Pay 31.2.",
             "Meet at 25", "Call today at 25", "Buy milk", "Read chapter 3")) check(text, text, null)
     }
 

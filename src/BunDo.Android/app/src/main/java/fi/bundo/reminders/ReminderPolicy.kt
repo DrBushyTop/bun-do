@@ -37,7 +37,10 @@ object ReminderMoves {
         .groupingBy { it.removePrefix("moved:$scope:").substringBefore(':') }.eachCount()
 }
 
-data class ReminderCandidate(val key: String, val task: ReminderTask, val at: Instant)
+data class ReminderCandidate(val key: String, val task: ReminderTask, val at: Instant) {
+    /** The same task whatever its dates and versions are. */
+    val place: String get() = "${task.scope}:${task.id}"
+}
 
 object ReminderPolicy {
     fun dateOnly(date: String, time: String, zone: String): Instant =
@@ -63,8 +66,12 @@ object ReminderPolicy {
         }.sortedWith(compareBy<ReminderCandidate> { it.at }.thenBy { it.task.scope }.thenBy { it.task.id })
     }
 
-    fun missed(candidates: List<ReminderCandidate>, delivered: Set<String>, now: Instant) =
-        candidates.filter { it.at <= now && it.at >= now.minusSeconds(24 * 60 * 60) && it.key !in delivered }
+    /** Due reminders that have not been shown. An old one counts only if this phone already [knew] its task,
+     * so turning reminders on or joining a household does not bring up a backlog. */
+    fun missed(candidates: List<ReminderCandidate>, delivered: Set<String>, now: Instant, knew: Set<String> = emptySet()) =
+        candidates.filter { it.at <= now && it.key !in delivered && (recent(it, now) || it.place in knew) }
+
+    fun recent(candidate: ReminderCandidate, now: Instant) = candidate.at >= now.minusSeconds(24 * 60 * 60)
 
     fun next(candidates: List<ReminderCandidate>, now: Instant): Instant? =
         candidates.firstOrNull { it.at > now }?.at

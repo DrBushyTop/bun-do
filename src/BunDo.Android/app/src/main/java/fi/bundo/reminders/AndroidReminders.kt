@@ -49,20 +49,26 @@ internal class AndroidReminders(private val context: Context, private val data: 
 
     override fun permitted() = permissionGranted(context)
     private fun active() = manager.activeNotifications.filter { it.tag == tag }.map { it.id }.toSet()
-    override fun cancel() { active().forEach { manager.cancel(tag, it) }; manager.cancel(tag, SUMMARY) }
+    // Android posts and cancels in its own time, so between two reads this keeps count of what was asked of it.
+    private var up: Set<Int>? = null
+    private fun up() = up ?: (active() - SUMMARY).also { up = it }
+    override fun cancel() { active().forEach { manager.cancel(tag, it) }; manager.cancel(tag, SUMMARY); up = emptySet() }
+
+    override fun showing(keys: Set<String>): Set<String> { up = null; return keys.filter { id(it) in up() }.toSet() }
 
     override fun remove(keys: Set<String>, waiting: Int) {
         val gone = keys.map(::id).toSet()
         gone.forEach { manager.cancel(tag, it) }
+        up = up() - gone
         // Android takes a group's remaining notifications down with its summary, so it goes only with the last one.
-        if ((active() - gone - SUMMARY).isEmpty()) manager.cancel(tag, SUMMARY)
+        if (up().isEmpty()) manager.cancel(tag, SUMMARY)
         else if (permitted()) try { manager.notify(tag, SUMMARY, summary(waiting)) } catch (_: SecurityException) { cancel() }
     }
 
     /** One notification per task, so putting one away never hides the others. */
     override fun post(candidates: List<ReminderCandidate>, waiting: Int, silent: Boolean): Set<String>? {
         if (!permitted()) return null
-        val showing = active() - SUMMARY
+        val showing = up()
         val chosen = candidates.take((MAX_SHOWN - showing.size).coerceAtLeast(0))
         val ids = showing + chosen.map { id(it.key) }
         // Permission can be revoked between the preceding check and this call.
@@ -70,6 +76,7 @@ internal class AndroidReminders(private val context: Context, private val data: 
             chosen.forEachIndexed { index, candidate ->
                 manager.notify(tag, id(candidate.key), reminder(candidate, silent = silent || index > 0))
             }
+            up = ids
             if (ids.size > 1) manager.notify(tag, SUMMARY, summary(waiting))
             if (permitted()) chosen.map { it.key }.toSet() else null
         } catch (_: SecurityException) { cancel(); null }
@@ -98,6 +105,7 @@ internal class AndroidReminders(private val context: Context, private val data: 
             .setStyle(NotificationCompat.BigTextStyle().bigText(listOf(question, why, next).filter(String::isNotEmpty)
                 .joinToString("\n").ifEmpty { context.getString(R.string.reminders_now) }))
             .setContentIntent(open(candidate, false)).setAutoCancel(false).setGroup(tag)
+            .setDeleteIntent(broadcast(candidate, ReminderActionWorker.DISMISSED))
             .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setSortKey("%019d".format(candidate.at.toEpochMilli())).setWhen(candidate.at.toEpochMilli()).setShowWhen(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(public)
@@ -127,14 +135,15 @@ internal class AndroidReminders(private val context: Context, private val data: 
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     }
 
-    private fun action(label: Int, candidate: ReminderCandidate, kind: String): NotificationCompat.Action {
-        val intent = Intent(context, ReminderReceiver::class.java).setAction(kind)
-            .setData("bundo-reminder:${data.lease.owner}/${candidate.key}".toUri())
-            .putExtra("owner", data.lease.owner).putExtra("scope", candidate.task.scope).putExtra("task", candidate.task.id)
-        // A locked phone in someone else's hands cannot finish or drop a task.
-        return NotificationCompat.Action.Builder(0, context.getString(label), PendingIntent.getBroadcast(context, 0, intent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).setAuthenticationRequired(kind != ReminderActionWorker.LATER).build()
-    }
+    private fun broadcast(candidate: ReminderCandidate, kind: String): PendingIntent = PendingIntent.getBroadcast(context, 0,
+        Intent(context, ReminderReceiver::class.java).setAction(kind)
+            .setData("bundo-reminder:${data.lease.owner}/${candidate.key}".toUri()).putExtra("key", candidate.key)
+            .putExtra("owner", data.lease.owner).putExtra("scope", candidate.task.scope).putExtra("task", candidate.task.id),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    // A locked phone in someone else's hands cannot finish or drop a task. The receiver sees to it before Android 12.
+    private fun action(label: Int, candidate: ReminderCandidate, kind: String) = NotificationCompat.Action.Builder(0,
+        context.getString(label), broadcast(candidate, kind)).setAuthenticationRequired(kind in ReminderActionWorker.UNLOCKED).build()
 
     private fun alarm(): PendingIntent = PendingIntent.getBroadcast(context, 0,
         Intent(context, ReminderReceiver::class.java).setAction("fi.bundo.REMINDER_ALARM")
@@ -219,12 +228,18 @@ class ReminderActionWorker(context: Context, parameters: WorkerParameters) : Cor
             ?.takeIf { it.lease.active && it.lease.owner == inputData.getString("owner") } ?: return Result.success()
         val scope = inputData.getString("scope") ?: return Result.success()
         try {
+            if (inputData.getString("kind") == DISMISSED) {
+                inputData.getString("key")?.let { ReminderCoordinator(data, AndroidReminders(applicationContext, data)).dismissed(it) }
+                return Result.success()
+            }
             val workspace = data.database.shared().workspace(scope) ?: return Result.success()
             if (workspace.registration != data.registrationId) return Result.success()
             val repository = SharedRepository(data.database, data.lease, scope, workspace.registration)
             val task = repository.taskStates.first().find { it.getString("id") == inputData.getString("task") }
-            val me = workspace.membership?.let { JSONObject(it) }?.optString("me")
-            val claimant = task?.nullableString("claimantId")
+            val membership = workspace.membership?.let { JSONObject(it) }
+            val me = membership?.optString("me")
+            // Someone who has left the household no longer holds a task.
+            val claimant = task?.nullableString("claimantId")?.takeIf { it in ReminderCoordinator.activeMembers(membership) }
             if (task != null && task.isNull("deletion") && task.optString("lifecycle", "OPEN") == "OPEN") when (inputData.getString("kind")) {
                 DONE -> if (claimant == null || claimant == me) repository.act("CompleteTask", task.toString())
                 NOT_NEEDED -> if (claimant == null || claimant == me) repository.act("CancelTask", task.toString())
@@ -241,11 +256,14 @@ class ReminderActionWorker(context: Context, parameters: WorkerParameters) : Cor
         const val DONE = "fi.bundo.REMINDER_DONE"
         const val LATER = "fi.bundo.REMINDER_LATER"
         const val NOT_NEEDED = "fi.bundo.REMINDER_NOT_NEEDED"
+        const val DISMISSED = "fi.bundo.REMINDER_DISMISSED"
+        val UNLOCKED = listOf(DONE, NOT_NEEDED)
         fun request(context: Context, intent: Intent) {
             val owner = intent.getStringExtra("owner")
-            WorkManager.getInstance(context).enqueueUniqueWork("reminder-action:${intent.dataString}",
+            WorkManager.getInstance(context).enqueueUniqueWork(
+                "${if (intent.action == DISMISSED) "reminder-dismissed" else "reminder-action"}:${intent.dataString}",
                 ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<ReminderActionWorker>().addTag("account:$owner")
-                    .setInputData(workDataOf("owner" to owner, "kind" to intent.action,
+                    .setInputData(workDataOf("owner" to owner, "kind" to intent.action, "key" to intent.getStringExtra("key"),
                         "scope" to intent.getStringExtra("scope"), "task" to intent.getStringExtra("task"))).build())
         }
     }
@@ -255,7 +273,9 @@ class ReminderActionWorker(context: Context, parameters: WorkerParameters) : Cor
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val accounts = (context.applicationContext as BunDoApplication).accounts
-        if (intent.action in listOf(ReminderActionWorker.DONE, ReminderActionWorker.LATER, ReminderActionWorker.NOT_NEEDED)) {
+        if (intent.action in ReminderActionWorker.UNLOCKED && Build.VERSION.SDK_INT < 31 &&
+            context.getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return
+        if (intent.action in ReminderActionWorker.UNLOCKED + ReminderActionWorker.LATER + ReminderActionWorker.DISMISSED) {
             ReminderActionWorker.request(context, intent)
             return
         }

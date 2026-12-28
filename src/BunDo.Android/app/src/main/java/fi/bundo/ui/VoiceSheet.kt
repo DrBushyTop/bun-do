@@ -170,14 +170,15 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
     val proposal = state.revision
     val draft = initial
     val dated = allowItems && !useDraft
-    val today = remember(id) { java.time.LocalDate.now() }
+    val spoken = state.spoken.toLocalDate()
+    val today = java.time.LocalDate.now(state.spoken.zone)
     // The fields keep what is being typed. Only a change from elsewhere, such as an accepted revision, replaces it.
     var brief by remember(id) { mutableStateOf(TaskBrief.parse(draft.description)) }
     var written by remember(id) { mutableStateOf(draft.description) }
     if (written != draft.description) { brief = TaskBrief.parse(draft.description); written = draft.description }
     fun change(next: TaskBrief) { brief = next; written = next.compose(); controller.editReview(id, draft.copy(description = written)) }
     LaunchedEffect(id, proposal) { scroll.scrollTo(0) }
-    val accepted = draft.normalized().let { if (dated) it.withDue(today) else it }
+    val accepted = draft.normalized().let { if (dated) it.withDue(spoken) else it }
     BoxWithConstraints(Modifier.widthIn(max = 840.dp).fillMaxSize().semantics { testTagsAsResourceId = true }) {
         val short = maxHeight < 480.dp
         Column(Modifier.fillMaxSize()) {
@@ -205,14 +206,14 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                             placeholder = { Text(stringResource(R.string.task_why_question)) }, minLines = 2, modifier = Modifier.fillMaxWidth().testTag("voice-review-description"))
                         if (dated) Column(Modifier.testTag("voice-review-when"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             SectionLabel(stringResource(R.string.task_when))
-                            val due = draft.due(today)
+                            val due = draft.due(spoken)
                             val date = due.substringBefore('T').ifEmpty { null }?.let(java.time.LocalDate::parse)
                             val time = due.substringAfter('T', "")
                             DayChips(date, today, true) { day ->
                                 controller.editReview(id, draft.copy(dueDate = listOf(day.toString(), time).filter(String::isNotEmpty).joinToString("T")))
                             }
                             if (date != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                                if (time.isNotEmpty()) Badge(time, tone = Tone.TONAL, icon = R.drawable.ic_calendar)
+                                if (time.isNotEmpty()) Badge(zoned(time, state.spoken.zone.id), tone = Tone.TONAL, icon = R.drawable.ic_calendar)
                                 TextButton(onClick = { controller.editReview(id, draft.copy(dueDate = "")) }, modifier = Modifier.testTag("voice-review-no-date")) {
                                     Text(stringResource(R.string.detail_remove_due))
                                 }
@@ -228,7 +229,9 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
                         if (draft.description != after.description) RevisionChange(stringResource(R.string.task_details), draft.description, after.description)
                         if (draft.items != after.items) RevisionChange(stringResource(R.string.checklist_title),
                             draft.items.joinToString("\n"), after.items.joinToString("\n"))
-                        if (draft.title == after.title && draft.description == after.description && draft.items == after.items)
+                        val days = if (dated) listOf(draft.due(spoken), after.due(spoken)).map { dayText(it, today) } else listOf("", "")
+                        if (days[0] != days[1]) RevisionChange(stringResource(R.string.task_when), days[0], days[1])
+                        if (draft.title == after.title && draft.description == after.description && draft.items == after.items && days[0] == days[1])
                             Text(stringResource(R.string.voice_revision_unchanged))
                     }
                 }
@@ -277,6 +280,10 @@ private fun VoiceReview(id: String, initial: VoiceDraft, controller: VoiceContro
             modifier = Modifier.testTag("voice-panel-confirm")) { Text(stringResource(if (panel == "revise") R.string.voice_revision_preview else if (panel == "discard") R.string.voice_discard_draft else R.string.back)) } },
         dismissButton = { if (panel == "discard" || panel == "revise") TextButton(onClick = { panel = "" }) { Text(stringResource(R.string.voice_cancel)) } })
 }
+
+@Composable
+private fun dayText(due: String, today: java.time.LocalDate) = if (due.isEmpty()) "" else
+    listOf(dateText(java.time.LocalDate.parse(due.substringBefore('T')), today), due.substringAfter('T', "")).filter(String::isNotEmpty).joinToString(" ")
 
 @Composable
 private fun RevisionChange(label: String, before: String, after: String) {

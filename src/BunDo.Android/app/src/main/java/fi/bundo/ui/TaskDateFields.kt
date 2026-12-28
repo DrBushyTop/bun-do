@@ -63,7 +63,8 @@ internal fun DayChips(date: LocalDate?, today: LocalDate, enabled: Boolean, onDa
 @OptIn(ExperimentalLayoutApi::class)
 internal fun TaskDateFields(details: String, creating: Boolean, enabled: Boolean, placement: Boolean = true, onDate: () -> Unit = {}, onChange: (String) -> Unit) {
     val value = JSONObject(details)
-    val due = value.optJSONObject("due")
+    // A stored draft may hold a date the server would refuse. It counts as unset, so another can be chosen.
+    val due = value.optJSONObject("due")?.takeIf { runCatching { SharedTaskDetails.normalize(it) }.isSuccess }
     val zone = due?.getString("zoneId") ?: value.optString("zoneId", "Europe/Helsinki")
     val today = LocalDate.now(ZoneId.of(zone))
     val context = LocalContext.current

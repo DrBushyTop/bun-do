@@ -34,10 +34,11 @@ interface ReminderDao {
     suspend fun deliveries(): List<ReminderDelivery>
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun delivered(values: List<ReminderDelivery>)
-    // Task keys are hex digests. These disjoint namespaces retain the single account summary
-    // and window acknowledgements without keeping household text or relying on notification extras.
-    @Query("DELETE FROM reminder_deliveries WHERE `key` LIKE 'visible:%'")
-    suspend fun clearVisible()
+    // Reminder keys are hex digests, and a row with one means it was shown. Beside them, without household text:
+    // "visible:<key>" stays until the task is handled or the reminder swiped away, "away:<scope>:<task>" holds the time of
+    // a swiped one, "known:<scope>:<task>" marks tasks this phone has kept track of, and "sound" is the last sound.
+    @Query("DELETE FROM reminder_deliveries WHERE `key` IN (:keys)")
+    suspend fun forget(keys: List<String>)
     // One row for each time this phone postponed a task: "moved:<scope>:<task>:<when>". Local on purpose.
     @Query("SELECT `key` FROM reminder_deliveries WHERE `key` LIKE 'moved:%'")
     fun observeMoves(): Flow<List<String>>

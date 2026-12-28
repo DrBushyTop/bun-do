@@ -110,21 +110,34 @@ class SharedRepository(
     private suspend fun recordMove(id: String) = database.reminders().delivered(
         listOf(System.currentTimeMillis().let { ReminderDelivery(ReminderMoves.key(scope, id, it), it) }))
 
-    /** Brings a just hidden task back. A delay taken back at once was never a delay. */
-    suspend fun undoSnooze(displayed: String) {
-        act("ClearSnooze", displayed)
-        lease.access { database.reminders().forgetLastMove(ReminderMoves.task(scope, JSONObject(displayed).getString("id"))); lease.check() }
+    /** Takes back the latest hiding of a task, returning to [until] when it was already hidden before that.
+     * A delay taken back at once was never a delay. */
+    suspend fun undoSnooze(displayed: String, until: String?) {
+        val earlier = until?.takeIf { java.time.Instant.parse(it) > java.time.Instant.now() }
+        if (earlier == null) act("ClearSnooze", displayed) else act("SetSnooze", displayed, until = earlier)
+        lease.access {
+            // Hiding it again counted as a move of its own.
+            repeat(if (earlier == null) 1 else 2) { database.reminders().forgetLastMove(ReminderMoves.task(scope, JSONObject(displayed).getString("id"))) }
+            lease.check()
+        }
     }
 
-    /** Changes only the deadline and urgency. An unfinished text draft of the same task keeps its own basis. */
-    suspend fun changeDue(id: String, details: String): String = lease.access {
+    /** Changes only what differs between [shown] and [details]: the deadline, the urgency or both. A change that
+     * arrived while a picker was open is kept. An unfinished text draft of the same task keeps its own basis. */
+    suspend fun changeDue(id: String, shown: String, details: String): String = lease.access {
         database.withTransaction {
             val state = current()
             check(state.blocked == null && dao.recoveryState(scope) == null)
             val basis = editBasis(id, state)
             val task = basis.getJSONObject("task")
             check(task.isNull("deletion"))
-            commitInTransaction(EditorDraft(id, task.getString("title"), task.nullableString("description").orEmpty(), details = details),
+            val before = JSONObject(shown); val next = JSONObject(details); val latest = SharedTaskDetails.values(task, state)
+            if (!sameJson(before.opt("due"), next.opt("due"))) {
+                check(sameJson(before.opt("due"), latest.opt("due"))) { "Task changed" }
+                latest.put("due", next.opt("due"))
+            }
+            if (before.optBoolean("urgent") != next.optBoolean("urgent")) latest.put("urgent", next.optBoolean("urgent"))
+            commitInTransaction(EditorDraft(id, task.getString("title"), task.nullableString("description").orEmpty(), details = latest.toString()),
                 removeDraft = false, currentBasis = basis)
         }
     }

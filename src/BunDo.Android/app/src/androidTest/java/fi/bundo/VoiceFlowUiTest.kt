@@ -158,6 +158,8 @@ class VoiceFlowUiTest {
                 compose.onNodeWithTag("voice-revision-accept").performClick()
                 compose.waitUntil(10_000) { controller.state.value.revision == null && !controller.state.value.busy }
                 assertEquals(16, controller.state.value.draft!!.items.size)
+                compose.onNodeWithTag("voice-review-items").performScrollTo()
+                    .assertTextContains(controller.state.value.draft!!.items.joinToString("\n"))
                 screenshot("task-revision-overflow-$language")
                 compose.onNodeWithTag("voice-review-links").performScrollTo().assertIsDisplayed()
                 assertEquals(footer, compose.onNodeWithTag("voice-review-save").getUnclippedBoundsInRoot())

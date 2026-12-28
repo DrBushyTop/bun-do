@@ -10,17 +10,26 @@ data class VoiceDraft(val transcript: String, val title: String, val description
     val dueDate: String? = null) {
     // Preserve raw lines while typing; trim only when displaying or submitting a complete draft.
     fun normalized() = copy(title = title.trim(), items = items.map(String::trim).filter(String::isNotEmpty))
-    /** The day shown for this draft: the person's choice, or else what was said. */
-    fun due(today: LocalDate): String {
+    /** The day shown for this draft: the person's choice, or else what was said on the day [spoken]. */
+    fun due(spoken: LocalDate): String {
         if (dueDate != null) return dueDate
-        val said = QuickEntry.parse(title, today).takeIf { it.date != null } ?: QuickEntry.parse(transcript, today)
-        return listOfNotNull(said.date, said.time).joinToString("T")
+        val said = QuickEntry.parse(title, spoken).takeIf { it.date != null } ?: QuickEntry.parse(transcript, spoken)
+        return said.iso()
     }
-    /** Settles the day. Words like "tomorrow" leave the title only when they became the date. */
-    fun withDue(today: LocalDate): VoiceDraft {
-        val quick = if (dueDate == null) QuickEntry.parse(title, today).takeIf { it.date != null } else null
-        return copy(title = quick?.title ?: title, dueDate = due(today))
+    /** Settles the day. Words like "tomorrow" leave the title only when they are the date, and links move beside it. */
+    fun withDue(spoken: LocalDate): VoiceDraft {
+        val due = due(spoken)
+        val quick = QuickEntry.parse(title, spoken).takeIf { it.date != null && it.iso() == due } ?: return copy(dueDate = due)
+        return copy(title = quick.title, dueDate = due, description = if (quick.links.isEmpty()) description else
+            TaskBrief.parse(description).let { it.copy(links = (it.links.lines() + quick.links).joinToString("\n")) }.compose())
     }
+    /** What an AI revision becomes. A day already shown stays, unless the revised title names another. */
+    fun revised(result: VoiceDraft, instruction: String, spoken: LocalDate): VoiceDraft {
+        val renamed = result.title != title && QuickEntry.parse(result.title, spoken).date != null
+        return result.copy(transcript = transcript, revisionInstruction = instruction,
+            dueDate = if (renamed) null else dueDate ?: due(spoken).ifEmpty { null })
+    }
+    private fun QuickEntry.iso() = listOfNotNull(date, time).joinToString("T")
     val valid: Boolean get() = InboxLimits.valid(title, description) && (items.isEmpty() || SharedSplitPreview.valid(items))
     fun json(): String = JSONObject().put("transcript", transcript).put("title", title)
         .put("description", description).put("items", JSONArray(items)).put("revisionInstruction", revisionInstruction)

@@ -58,6 +58,7 @@ class ReminderPlatformTest {
                 assertFalse(notification.publicVersion.extras.toString().contains("Private household"))
                 assertNotEquals(0, notification.flags and Notification.FLAG_ONLY_ALERT_ONCE)
                 assertEquals(3, notification.actions.size)
+                assertNotNull(notification.deleteIntent) // How the app learns that a reminder was swiped away.
                 if (android.os.Build.VERSION.SDK_INT >= 31) assertTrue(notification.actions.first().isAuthenticationRequired)
             }
             val moved = reminders.filter { it.extras.getCharSequence(Notification.EXTRA_TEXT)!!.contains("3") }
@@ -67,8 +68,16 @@ class ReminderPlatformTest {
             assertTrue(manager.activeNotifications.any { it.tag == "reminders:$name" && it.notification.flags and Notification.FLAG_GROUP_SUMMARY == 0 })
             sink.remove(setOf(candidates[7].key), 0)
             showing(manager, "reminders:$name", 0)
-            sink.cancel()
+            // Taking down and posting in one go fills the freed room at once, before Android has caught up.
+            val keys = candidates.map { it.key }.toSet()
+            assertEquals(8, sink.post(candidates, candidates.size, silent = true)!!.size)
+            sink.remove(candidates.take(3).map { it.key }.toSet(), 997)
+            assertEquals(3, sink.post(candidates.drop(8), 997, silent = true)!!.size)
+            showing(manager, "reminders:$name", 9)
+            assertEquals(8, sink.showing(keys).size)
+            manager.cancelAll() // As a restart does.
             showing(manager, "reminders:$name", 0)
+            assertTrue(sink.showing(keys).isEmpty())
             assertNotNull(sink.post(candidates, candidates.size, silent = false))
             fun pendingAlarms(): Int {
                 val dump = instrumentation.uiAutomation.executeShellCommand("dumpsys alarm")

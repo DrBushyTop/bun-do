@@ -50,6 +50,8 @@ data class VoiceState(
     val reviewId: String? = null,
     val reviewTarget: fi.bundo.data.VoiceTarget? = null,
     val draft: VoiceDraft? = null,
+    /** When the review was spoken, in the time zone its deadline will use. "Tomorrow" counts from here. */
+    val spoken: java.time.ZonedDateTime = java.time.ZonedDateTime.now(),
     val reviewUse: ReviewUse? = null,
     val localOnly: Boolean = false,
     val keepAudio: Boolean = false,
@@ -134,11 +136,12 @@ class VoiceController(
         if (state.value.recordingRevision || state.value.phase == "REVISING") cancel()
         mutable.update { it.copy(reviewId = null, reviewTarget = null, draft = null, reviewUse = null, revision = null) }
     }
+    private suspend fun spoken(row: VoiceRecording) = java.time.Instant.ofEpochMilli(row.createdAt).atZone(store.zone(row))
     fun openReview(id: String) = start("LOADING") {
         reviewWrite?.join()
-        val row = withContext(Dispatchers.IO) { checkNotNull(store.get(id)) }
+        val (row, spoken) = withContext(Dispatchers.IO) { checkNotNull(store.get(id)).let { it to spoken(it) } }
         check(row.state == "REVIEW")
-        mutable.update { it.copy(reviewId = id, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = VoiceDraft.parse(checkNotNull(row.review)), revision = null) }
+        mutable.update { it.copy(reviewId = id, spoken = spoken, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = VoiceDraft.parse(checkNotNull(row.review)), revision = null) }
     }
     /** Enqueue on Main before returning to Compose. The app-owned ordered chain
      * survives dismissal/rotation; a later snapshot can never write before an older one. */
@@ -204,7 +207,7 @@ class VoiceController(
         check(state.value.reviewId == id)
         mutable.update { it.copy(draft = retained, revision = null, phase = "REVISING") }
         val result = try {
-            checkNotNull(revise).invoke(before.normalized(), instruction).copy(transcript = before.transcript, revisionInstruction = instruction, dueDate = before.dueDate)
+            before.revised(checkNotNull(revise).invoke(before.normalized(), instruction), instruction, state.value.spoken.toLocalDate())
                 .also { require(it.valid) }
         } catch (error: Exception) {
             coroutineContext.ensureActive()
@@ -368,7 +371,8 @@ class VoiceController(
                         } else if (row.reviewRequired && row.checklistTaskId == null) {
                             var draft = VoiceDraft.from(text.trim())
                             store.review(id, draft) // Persist text before analysis, and remove unretained audio.
-                            mutable.update { it.copy(reviewId = id, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = draft) }
+                            val spoken = spoken(row)
+                            mutable.update { it.copy(reviewId = id, spoken = spoken, reviewTarget = row.workspaceScope?.let { scope -> fi.bundo.data.VoiceTarget(scope) }, draft = draft) }
                             if (row.workspaceScope != null && analyze != null && state.value.analyze && connected()) {
                                 mutable.update { it.copy(phase = "ANALYZING") }
                                 try {

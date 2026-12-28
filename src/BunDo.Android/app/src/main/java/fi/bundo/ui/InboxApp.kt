@@ -341,16 +341,24 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
     val density = LocalDensity.current
     var brief by remember(draft.key) { mutableStateOf(TaskBrief.parse(draft.description)) }
     fun change(next: TaskBrief) { brief = next; model.change(draft.title, next.compose()) }
-    val today = remember(draft.key) { java.time.LocalDate.now() }
+    // Typed days mean the household's days, whatever zone the phone is in.
+    val zone = remember(draft.details) { draft.details?.let { org.json.JSONObject(it) }?.let { it.optJSONObject("due") ?: it }
+        ?.optString("zoneId")?.ifEmpty { null }?.let(java.time.ZoneId::of) ?: java.time.ZoneId.systemDefault() }
+    val today = remember(draft.title, zone) {
+        java.time.Instant.ofEpochMilli(draft.savedAt.takeIf { it > 0 } ?: System.currentTimeMillis()).atZone(zone).toLocalDate() }
     var keepDate by rememberSaveable(draft.key) { mutableStateOf(false) }
     val quick = remember(draft.title, today) { QuickEntry.parse(draft.title, today) }
     // Only a new task is read this way. Editing a title must never move words out of it.
     val quickDate = quick.date.takeIf { creating && !keepDate && draft.details?.let { org.json.JSONObject(it).isNull("due") } == true }
+    val found = creating && (quickDate != null || quick.links.isNotEmpty())
+    // What is saved: the typed line without the date and links that move to their own places.
+    val title = if (!found) draft.title else if (quickDate != null) quick.title else
+        TaskBrief.withoutLinks(draft.title).ifEmpty { quick.title }
+    val description = if (!found || quick.links.isEmpty()) draft.description else
+        brief.copy(links = (brief.links.lines() + quick.links).filter(String::isNotBlank).distinct().joinToString("\n")).compose()
     fun applyQuick() {
-        if (!creating || quickDate == null && quick.links.isEmpty()) return
-        val title = if (quickDate != null) quick.title else
-            TaskBrief.withoutLinks(draft.title).ifEmpty { quick.title }
-        model.change(title, brief.copy(links = (brief.links.lines() + quick.links).filter(String::isNotBlank).distinct().joinToString("\n")).compose())
+        if (!found) return
+        model.change(title, description)
         if (quickDate != null) model.changeDetails(withDue(draft.details!!, quickDate, quick.time))
     }
     LaunchedEffect(draft.key) { focus.requestFocus() }
@@ -368,11 +376,11 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
             placeholder = { Text(stringResource(R.string.capture_example)) },
             textStyle = MaterialTheme.typography.titleMedium,
             enabled = !state.working,
-            isError = InboxLimits.length(draft.title) > InboxLimits.TITLE,
-            supportingText = fieldCount(draft.title, InboxLimits.TITLE),
+            isError = InboxLimits.length(title) > InboxLimits.TITLE,
+            supportingText = fieldCount(title, InboxLimits.TITLE),
             modifier = Modifier.fillMaxWidth().then(if (focusOn !in listOf("next", "why")) Modifier.focusRequester(focus) else Modifier).testTag("title"),
         )
-        if (quickDate != null || creating && quick.links.isNotEmpty()) QuickFound(quickDate, quick, today) { keepDate = true }
+        if (found) QuickFound(quickDate, quick, zone) { keepDate = true }
         OutlinedTextField(value = brief.next, onValueChange = { change(brief.copy(next = it)) }, enabled = !state.working,
             label = { Text(stringResource(R.string.task_next)) }, placeholder = { Text(stringResource(R.string.task_next_hint)) },
             leadingIcon = { Icon(painterResource(R.drawable.ic_arrow_right), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary) },
@@ -408,7 +416,7 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
         )
     }
     HorizontalDivider()
-    val enabled = canEdit && !state.working && InboxLimits.valid(draft.title, draft.description)
+    val enabled = canEdit && !state.working && InboxLimits.valid(title, description)
     val save: @Composable (Modifier) -> Unit = { buttonModifier ->
         Button(onClick = { applyQuick(); onSave() }, enabled = enabled, modifier = buttonModifier.testTag("save")) { Text(stringResource(R.string.save)) }
     }
@@ -426,11 +434,12 @@ private fun Editor(state: InboxUiState, model: InboxViewModel, onSplit: (() -> U
 /** Shows what will leave the typed line before it does. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun QuickFound(date: java.time.LocalDate?, quick: QuickEntry, today: java.time.LocalDate, onKeep: () -> Unit) {
+private fun QuickFound(date: java.time.LocalDate?, quick: QuickEntry, zone: java.time.ZoneId, onKeep: () -> Unit) {
     androidx.compose.foundation.layout.FlowRow(Modifier.fillMaxWidth().testTag("quick-found").semantics { liveRegion = LiveRegionMode.Polite },
         horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp), itemVerticalAlignment = Alignment.CenterVertically) {
         if (date != null) {
-            Badge(listOfNotNull(dateText(date, today), quick.time?.toString()).joinToString(" "),
+            val day = dateText(date, java.time.LocalDate.now(zone))
+            Badge(if (quick.time == null) day else zoned("$day ${quick.time}", zone.id),
                 tone = Tone.TONAL, icon = R.drawable.ic_calendar)
             TextButton(onClick = onKeep, modifier = Modifier.testTag("quick-keep")) { Text(stringResource(R.string.quick_keep)) }
         }

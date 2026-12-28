@@ -18,7 +18,8 @@ data class TaskBrief(val why: String = "", val next: String = "", val links: Str
     companion object {
         const val ARROW = "→"
         private val url = Regex("https?://[^\\s<>\"]+", RegexOption.IGNORE_CASE)
-        private val bareHost = Regex("(?:[\\w-]+\\.)+[a-z]{2,}/\\S+", RegexOption.IGNORE_CASE)
+        private val bareHost = Regex("(?:[\\w-]+\\.)+[a-z]{2,}/\\S*|www\\.(?:[\\w-]+\\.)+[a-z]{2,}", RegexOption.IGNORE_CASE)
+        private val brackets = mapOf(')' to '(', ']' to '[', '}' to '{')
 
         fun parse(description: String): TaskBrief {
             val lines = description.lines()
@@ -34,11 +35,25 @@ data class TaskBrief(val why: String = "", val next: String = "", val links: Str
         fun linksIn(description: String): List<TaskLink> = addresses(description).map(::TaskLink)
 
         internal fun addresses(text: String): List<String> = url.findAll(text)
-            .map { it.value.trimEnd('.', ',', ';', ':', '!', '?', ')', ']', '}', '\'') }
+            .map { withoutPunctuation(it.value) }
             .filter { it.substringAfter("://").isNotEmpty() }.distinct().toList()
 
         internal fun withoutLinks(text: String) = addresses(text).sortedByDescending(String::length).fold(text) { rest, link -> rest.replace(link, " ") }
+            .replace(Regex("\\(\\s*\\)|\\[\\s*\\]|<\\s*>"), " ")
             .replace(Regex("\\s+"), " ").trim()
+
+        /** The sentence around an address owns its closing marks, but a bracket opened inside the address belongs to it. */
+        private fun withoutPunctuation(address: String): String {
+            var end = address.length
+            while (end > 0) {
+                val last = address[end - 1]
+                val opening = brackets[last]
+                val part = address.substring(0, end)
+                if (last !in ".,;:!?'" && (opening == null || part.count { it == last } <= part.count { it == opening })) break
+                end--
+            }
+            return address.substring(0, end)
+        }
 
         private fun isAddress(line: String) = line.trim().let { it.isNotEmpty() && url.matches(it) }
         private fun address(line: String) = if (bareHost.matches(line)) "https://$line" else line

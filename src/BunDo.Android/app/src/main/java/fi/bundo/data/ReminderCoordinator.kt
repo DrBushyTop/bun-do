@@ -12,6 +12,8 @@ import java.time.LocalTime
 internal interface ReminderSink {
     fun permitted(): Boolean
     fun cancel()
+    /** Which of these Android still shows. A restart, for one, takes them all down without telling. */
+    fun showing(keys: Set<String>): Set<String>
     /** Takes down only these reminders. The others stay where the person left them. */
     fun remove(keys: Set<String>, waiting: Int)
     /** Adds reminders beside those already showing and returns the keys that fitted, or null when Android
@@ -31,37 +33,56 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
         }
         data.database.withTransaction {
             val candidates = candidates(data, settings)
-            // A reminder stays up until its task is handled. Only new ones are limited to the last day.
-            val waiting = candidates.filter { it.at <= now }.map { it.key }.toSet()
-            val rows = dao.deliveries()
-            val delivered = rows.map { it.key }.toSet()
-            val shown = delivered.filter { it.startsWith("visible:") }.map { it.removePrefix("visible:") }.toSet()
-            val missed = ReminderPolicy.missed(candidates, delivered, now)
-            val window = now.epochSecond / 900
+            val waiting = candidates.filter { it.at <= now }.associateBy { it.key }
+            val rows = dao.deliveries().associate { it.key to it.deliveredAt }
+            fun marked(kind: String) = rows.keys.filter { it.startsWith(kind) }.map { it.removePrefix(kind) }.toSet()
+            val shown = marked(VISIBLE)
+            val known = marked(KNOWN)
+            val stale = shown - waiting.keys
+            // Someone who swiped a reminder away has seen it, also when a changed setting gives it a new key.
+            val missed = ReminderPolicy.missed(candidates.filter { rows[AWAY + it.place] != it.at.toEpochMilli() }, rows.keys, now, known)
             // One sound covers everything a sync brings in. A task that comes due after that sound still gets its own.
-            val sounded = rows.find { it.key == "window:$window" }?.deliveredAt
+            val sounded = rows[SOUND]?.takeIf { now.toEpochMilli() - it in 0 until SOUND_PAUSE }
             val silent = sounded != null && missed.none { it.at.toEpochMilli() > sounded }
-            val stale = shown - waiting
-            val posted = data.lease.whileActive {
+            val (lost, posted) = data.lease.whileActive {
+                val lost = (shown - stale).let { it - sink.showing(it) }
                 if (stale.isNotEmpty()) sink.remove(stale, waiting.size)
+                val back = if (lost.isEmpty()) emptySet() else sink.post(lost.map(waiting::getValue), waiting.size, silent = true).orEmpty()
                 val posted = if (missed.isEmpty()) emptySet() else sink.post(missed, waiting.size, silent).orEmpty()
                 sink.schedule(if (sink.permitted()) ReminderPolicy.next(candidates, now) else null)
-                posted
+                (lost - back) to posted
             }
             // Posting and this commit cannot be atomic. A crash can replace the same onlyAlertOnce ID.
-            // Reminders that did not fit are not recorded, so they take the place of the next one handled.
-            if (posted.isNotEmpty()) dao.delivered((posted + listOfNotNull("window:$window".takeUnless { silent }))
-                .map { ReminderDelivery(it, now.toEpochMilli()) })
-            val showing = shown - stale + posted
-            if (showing != shown) {
-                dao.clearVisible()
-                dao.delivered(showing.map { ReminderDelivery("visible:$it", now.toEpochMilli()) })
-            }
+            // A reminder taken down by the app, or one that did not fit, counts as never shown. It comes back
+            // when its task does, or when there is room.
+            (stale + lost).flatMap { listOf(it, VISIBLE + it) }.chunked(500).forEach { dao.forget(it) }
+            val news = posted.flatMap { listOf(it, VISIBLE + it) } + listOfNotNull(SOUND.takeIf { posted.isNotEmpty() && !silent }) +
+                candidates.filter { ReminderPolicy.recent(it, now) && it.place !in known }.map { KNOWN + it.place }
+            if (news.isNotEmpty()) dao.delivered(news.map { ReminderDelivery(it, now.toEpochMilli()) })
+            data.lease.check()
+        }
+    }
+
+    /** Remembers a reminder that was swiped away. It returns only when its task gets a new time. */
+    suspend fun dismissed(key: String, now: Instant = Instant.now()) = data.lease.access {
+        val dao = data.database.reminders()
+        data.database.withTransaction {
+            val candidates = candidates(data, dao.settings() ?: ReminderSettings())
+            dao.forget(listOf(VISIBLE + key))
+            candidates.find { it.key == key }?.let { dao.delivered(listOf(ReminderDelivery(AWAY + it.place, it.at.toEpochMilli()))) }
+            // Checking the reminders at the same moment may have put it back.
+            data.lease.whileActive { sink.remove(setOf(key), candidates.count { it.at <= now }) }
             data.lease.check()
         }
     }
 
     companion object {
+        private const val VISIBLE = "visible:"
+        private const val KNOWN = "known:"
+        private const val AWAY = "away:"
+        private const val SOUND = "sound"
+        private const val SOUND_PAUSE = 15 * 60 * 1000L
+
         suspend fun updateSettings(data: AccountData, update: (ReminderSettings) -> ReminderSettings) = data.lease.access {
             data.database.withTransaction {
                 val previous = data.database.reminders().settings() ?: ReminderSettings()
@@ -80,9 +101,7 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
                 if (state.blocked != null) return@flatMap emptyList()
                 val membership = state.membership?.let(::JSONObject) ?: return@flatMap emptyList()
                 val me = membership.getString("me")
-                val members = membership.getJSONArray("members")
-                val active = (0 until members.length()).map(members::getJSONObject)
-                    .filter { it.optBoolean("active") }.map { it.getString("id") }.toSet()
+                val active = activeMembers(membership)
                 if (me !in active) return@flatMap emptyList()
                 val projected = data.database.shared().projectionRows(state.scope, state.projectionGeneration)
                     .map { JSONObject(it.snapshot) }.filter { it.has("title") }.associateBy { it.getString("id") }
@@ -96,6 +115,11 @@ internal class ReminderCoordinator(private val data: AccountData, private val si
                 }
                 ReminderPolicy.candidates(tasks, me, settings.allTasks, settings.revision)
             }.sortedWith(compareBy<ReminderCandidate> { it.at }.thenBy { it.task.scope }.thenBy { it.task.id })
+
+        internal fun activeMembers(membership: JSONObject?): Set<String> {
+            val members = membership?.optJSONArray("members") ?: return emptySet()
+            return (0 until members.length()).map(members::getJSONObject).filter { it.optBoolean("active") }.map { it.getString("id") }.toSet()
+        }
 
         fun fromProjection(scope: String, task: JSONObject, time: String, activeMembers: Set<String>): ReminderTask {
             val due = task.optJSONObject("due")

@@ -166,6 +166,10 @@ class RecordingStore(
         else if (row.review == null) dao.failUncommitted(id, reason)
     }
     suspend fun get(id: String) = lease.access { dao.get(id) }
+    /** The household's time zone, which its deadlines use, whatever zone the phone is in. */
+    suspend fun zone(row: VoiceRecording): java.time.ZoneId = lease.access {
+        row.workspaceScope?.let { database.shared().workspace(it) }?.let { java.time.ZoneId.of(SharedTaskDetails.zone(it)) } ?: java.time.ZoneId.systemDefault()
+    }
     suspend fun review(id: String, draft: VoiceDraft) = lease.access {
         lease.check()
         val row = checkNotNull(dao.get(id))

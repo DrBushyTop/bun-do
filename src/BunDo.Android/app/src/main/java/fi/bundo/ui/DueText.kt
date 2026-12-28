@@ -44,9 +44,10 @@ internal fun dateText(date: LocalDate, today: LocalDate): String {
 internal fun dueLabel(due: JSONObject): String {
     val zone = due.getString("zoneId")
     val date = dateText(LocalDate.parse(due.getString("localDate")), LocalDate.now(ZoneId.of(zone)))
-    return listOfNotNull(date, due.optString("localTime").takeIf { due.optString("kind") == "DATE_TIME" },
-        "($zone)".takeIf { zone != ZoneId.systemDefault().id }).joinToString(" ")
+    return zoned(listOfNotNull(date, due.optString("localTime").takeIf { due.optString("kind") == "DATE_TIME" }).joinToString(" "), zone)
 }
+
+internal fun zoned(text: String, zone: String) = if (zone == ZoneId.systemDefault().id) text else "$text ($zone)"
 
 @Composable
 internal fun lateLabel(due: LocalDate, today: LocalDate): String? {

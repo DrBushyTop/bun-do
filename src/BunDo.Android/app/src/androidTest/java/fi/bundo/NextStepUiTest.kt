@@ -197,7 +197,7 @@ class NextStepUiTest {
         val task = runBlocking { repository.taskStates.first().first { it.getString("title") == "Review the pull request" } }
         assertEquals("→ Read the summary\n\nhttps://github.com/acme/site/pull/91", task.getString("description"))
         assertEquals("09:00", task.getJSONObject("due").getString("localTime"))
-        assertEquals(LocalDate.now().plusDays(1).toString(), task.getJSONObject("due").getString("localDate"))
+        assertEquals(LocalDate.now(zone).plusDays(1).toString(), task.getJSONObject("due").getString("localDate"))
     }
 
     @Test fun aReminderOpensItsTaskAndCanAskForANewDay() {
@@ -237,12 +237,47 @@ class NextStepUiTest {
         runBlocking {
             val draft = repository.draft(ids[1])
             repository.saveDraft(draft.copy(title = "Book the bike service for both"))
-            repository.changeDue(ids[1], JSONObject(draft.details!!).put("due", JSONObject().put("kind", "DATE_ONLY")
+            repository.changeDue(ids[1], draft.details!!, JSONObject(draft.details!!).put("due", JSONObject().put("kind", "DATE_ONLY")
                 .put("localDate", today.plusDays(3).toString()).put("localTime", JSONObject.NULL).put("zoneId", zone.id)).toString())
             assertEquals("Book the bike service for both", repository.draft(ids[1]).title)
         }
         assertEquals("Book the bike service", task(1).getString("title"))
         assertEquals(today.plusDays(3).toString(), task(1).getJSONObject("due").getString("localDate"))
+    }
+
+    @Test fun aDateChosenInAnOpenPickerKeepsAnUrgencyThatArrivedMeanwhile() {
+        fixture()
+        runBlocking {
+            val shown = repository.draft(ids[1]).details!!
+            repository.changeDue(ids[1], shown, JSONObject(shown).put("urgent", true).toString()) // Someone else's change.
+            fun moved(days: Long) = JSONObject(shown).put("due", JSONObject().put("kind", "DATE_ONLY")
+                .put("localDate", today.plusDays(days).toString()).put("localTime", JSONObject.NULL).put("zoneId", zone.id)).toString()
+            repository.changeDue(ids[1], shown, moved(3))
+            assertTrue(task(1).getBoolean("urgent"))
+            assertTrue(runCatching { repository.changeDue(ids[1], shown, moved(5)) }.isFailure) // The date itself has changed by now.
+        }
+        assertEquals(today.plusDays(3).toString(), task(1).getJSONObject("due").getString("localDate"))
+    }
+
+    @Test fun takingBackASecondHidingReturnsToTheFirst() {
+        fixture()
+        runBlocking {
+            val first = java.time.Instant.now().plusSeconds(7200).truncatedTo(java.time.temporal.ChronoUnit.SECONDS).toString()
+            repository.act("SetSnooze", task(1).toString(), until = first)
+            val moves = repository.moves.first()[ids[1]]
+            repository.act("SetSnooze", task(1).toString(), until = java.time.Instant.now().plusSeconds(90_000).toString())
+            repository.undoSnooze(task(1).toString(), first)
+            assertEquals(first, task(1).getString("snoozedUntil"))
+            assertEquals(moves, repository.moves.first()[ids[1]])
+        }
+    }
+
+    @Test fun aVersionNumberInATitleIsNotADate() {
+        fixture()
+        compose.onNodeWithTag("capture").performClick()
+        compose.onNodeWithTag("title").performTextInput("Upgrade the server to 8.1.1234")
+        compose.onNodeWithTag("save").performClick()
+        compose.waitUntil(5_000) { runBlocking { repository.taskStates.first().any { it.getString("title") == "Upgrade the server to 8.1.1234" } } }
     }
 
     private fun screenshot(name: String) {

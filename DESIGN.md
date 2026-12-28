@@ -148,7 +148,7 @@ Type is Geist in regular, medium and semibold, bundled under the OFL. Icons are 
 - **Task.** Title, date and claim, why, next step, linked work, steps. Move and Done stay at the bottom. Edit is in the header, everything else in the menu.
 - **When.** One sheet for due date, urgency, hiding until later and repeats.
 - **Moved again.** A task shows how often it was put off from the second time. From the third, it asks what to do: a smaller step, another day, or drop it. The count is kept on the phone and is not shared.
-- **Reminders.** One notification per task, with why and next step. It stays until the task is handled. Finishing one never hides another.
+- **Reminders.** One notification per task, with why and next step. It stays until the task is handled or the reminder is swiped away, also over a restart of the phone. Finishing one never hides another.
 
 Why, next step and links are kept in the ordinary description, so older clients and other tools can read them: free text is why, a last line starting with `→ ` is the next step, and lines that are only a URL are links. See `data/TaskBrief.kt`.
 

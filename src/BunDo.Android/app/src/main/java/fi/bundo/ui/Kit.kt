@@ -14,6 +14,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -110,7 +111,7 @@ internal fun NextStep(text: String, modifier: Modifier = Modifier, onClick: (() 
     val shape = RoundedCornerShape(11.dp)
     val empty = text.isEmpty()
     if (empty && onClick == null) return
-    Row(modifier.fillMaxWidth().clip(shape)
+    Row(modifier.fillMaxWidth().then(if (onClick != null) Modifier.minimumInteractiveComponentSize() else Modifier).clip(shape)
         .then(if (empty) Modifier.border(1.dp, colors.outlineVariant, shape) else Modifier.background(colors.secondaryContainer))
         .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
         .heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 10.dp).testTag("next-step-box"),
@@ -125,7 +126,7 @@ internal fun NextStep(text: String, modifier: Modifier = Modifier, onClick: (() 
 internal fun LinkChip(link: TaskLink, modifier: Modifier = Modifier) {
     val browser = LocalUriHandler.current
     val label = stringResource(R.string.task_open_link, link.label)
-    Row(modifier.clip(RoundedCornerShape(9.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(9.dp))
+    Row(modifier.minimumInteractiveComponentSize().clip(RoundedCornerShape(9.dp)).border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(9.dp))
         // A phone without any browser has nothing to open, and nothing is lost.
         .clickable(role = Role.Button, onClickLabel = label) { runCatching { browser.openUri(link.url) } }
         .heightIn(min = 40.dp).padding(horizontal = 10.dp, vertical = 6.dp).testTag("task-link"),
@@ -193,7 +194,7 @@ internal fun TaskItem(title: String, why: String, next: String, links: List<Task
 /** An unset optional part of a task, quiet but reachable. */
 @Composable
 internal fun AddRow(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: Int = R.drawable.ic_plus) {
-    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 44.dp),
+    Row(modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(role = Role.Button, onClick = onClick).heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(painterResource(icon), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
